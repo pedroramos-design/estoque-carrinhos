@@ -1,0 +1,2138 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estoque de carrinhos Shell | Rede São Roque</title>
+<meta name="claude:search" content="Painel do estoque de carrinhos de controle remoto Ferrari da promoção Shell numa rede de postos: quantos há em cada posto no estoque central, na pista e na troca de óleo, por modelo, com o print do sistema. A pessoa abre cada posto, filtra a lista e marca a conferência física. Visual noturno de pista de posto, com colunas 3D, visores de bomba de combustível e gráficos de barras. Também chamado de dashboard de estoque, painel de inventário ou checklist de contagem.">
+<meta name="theme-color" content="#0B1828">
+<meta name="robots" content="noindex, nofollow">
+<script>document.documentElement.classList.add("js");</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<!-- Three.js via import map (módulos ES direto da CDN) -->
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+
+<style>
+/* =====================================================================
+   1. TOKENS
+   ===================================================================== */
+:root{
+  color-scheme:dark;
+  --noite:#0B1828; --noite2:#0E1C2E; --vidro:#13243A; --vidro2:#182C45; --fio:#25394F; --fio2:#33495F;
+  --luz:#EAF0F6; --nevoa:#9DB0C3; --apagado:#71869C;
+  --amarelo:#FBCE07; --vermelho:#DD1D21; --lcd:#07111D;
+  --m488:#338CED; --f80:#C06BE0; --sf25:#00B89C; --sf90:#FF8FB1;
+  --alerta:#FF5A5E; --laranja:#F2A33A;
+  --ok:#3FBF7F; --fora:#3B4F66;
+  --vidro-a:rgba(17,33,54,.58);
+  --borda-luz:linear-gradient(140deg,rgba(251,206,7,.38),rgba(255,255,255,.07) 28%,rgba(255,255,255,.02) 68%,rgba(221,29,33,.28));
+  --r-painel:14px; --r-chip:6px;
+  --hachura:repeating-linear-gradient(45deg,var(--amarelo) 0 2px,rgba(251,206,7,.12) 2px 5px);
+  --ease-out:cubic-bezier(.16,1,.3,1);
+  --nav-h:58px;
+}
+*{box-sizing:border-box}
+html{background:var(--noite);color:var(--luz);-webkit-text-size-adjust:100%}
+body{margin:0;font-family:Jost,Futura,"Avenir Next","Century Gothic",system-ui,sans-serif;font-size:16px;line-height:1.5;font-weight:400;background:var(--noite);overflow-x:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+a{color:inherit}
+::selection{background:var(--amarelo);color:var(--noite)}
+:focus-visible{outline:2px solid var(--amarelo);outline-offset:3px;border-radius:6px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+::-webkit-scrollbar{width:10px}
+::-webkit-scrollbar-track{background:var(--noite)}
+::-webkit-scrollbar-thumb{background:var(--fio2);border-radius:10px;border:2px solid var(--noite)}
+
+/* Revelação segura: se o GSAP não carregar, o conteúdo aparece sozinho */
+.js:not(.pronto) [data-intro]{opacity:0;animation:aparecer .6s 2.4s forwards}
+@keyframes aparecer{to{opacity:1}}
+
+/* =====================================================================
+   2. CAMADAS FIXAS: cena 3D, rótulos, grão, luz da cobertura, cursor
+   ===================================================================== */
+#cena{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;display:block;pointer-events:none}
+.sem3d #cena{display:none}
+.sem3d body{background:radial-gradient(90% 60% at 70% 30%,rgba(251,206,7,.12),transparent 60%),radial-gradient(70% 50% at 10% 90%,rgba(51,140,237,.12),transparent 60%),var(--noite)}
+.luz-cobertura{position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(120% 60% at 50% -8%,rgba(251,206,7,.14),rgba(251,206,7,0) 60%)}
+#rotulos3d{position:fixed;inset:0;z-index:1;pointer-events:none}
+.rot3d{position:absolute;left:0;top:0;transform:translate3d(-999px,-999px,0);display:flex;flex-direction:column;align-items:center;gap:1px;white-space:nowrap;transition:opacity .3s;will-change:transform}
+.rot3d b{font-weight:500;font-size:13px;color:var(--luz);text-shadow:0 1px 10px rgba(0,0,0,.6)}
+.rot3d span{font-size:20px;font-weight:600;color:var(--amarelo);font-variant-numeric:tabular-nums;text-shadow:0 0 18px rgba(251,206,7,.45);line-height:1.1}
+.rot3d::after{content:"";width:1px;height:16px;background:linear-gradient(var(--amarelo),transparent);margin-top:3px;opacity:.7}
+.rot3d i{font-style:normal}
+.rot3d b{font-size:12px!important}.rot3d span{font-size:16px}
+.rot3d .longo{display:none}.rot3d .curto{display:inline!important}
+.rot3d .curto{display:none}
+.rot3d.realce b{color:var(--amarelo)}
+.rot3d.realce span{transform:scale(1.15)}
+.rot650{position:absolute;left:0;top:0;transform:translate3d(-999px,-999px,0);font-size:13px;font-weight:500;color:#FF8487;white-space:nowrap;padding:3px 8px;border:1px solid rgba(221,29,33,.6);border-radius:20px;background:rgba(40,8,10,.55);backdrop-filter:blur(6px)}
+.grao{position:fixed;inset:-60%;z-index:90;pointer-events:none;opacity:.06;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation:grao 1.2s steps(6) infinite}
+@keyframes grao{0%{transform:translate(0,0)}20%{transform:translate(-4%,3%)}40%{transform:translate(3%,-2%)}60%{transform:translate(-2%,-4%)}80%{transform:translate(4%,2%)}100%{transform:translate(0,0)}}
+
+.cursor{position:fixed;left:0;top:0;z-index:100;pointer-events:none;display:none}
+.cursor-custom .cursor{display:block}
+.cursor-custom,.cursor-custom *{cursor:none!important}
+.cursor-ponto,.cursor-anel{position:fixed;left:0;top:0;border-radius:50%;will-change:transform}
+.cursor-ponto{width:6px;height:6px;background:var(--amarelo)}
+.cursor-anel{width:38px;height:38px;border:1.5px solid rgba(234,240,246,.55);mix-blend-mode:difference;transition:width .35s var(--ease-out),height .35s var(--ease-out),background .35s,border-color .35s}
+.cursor-ativo .cursor-anel{width:64px;height:64px;background:rgba(251,206,7,.12);border-color:var(--amarelo)}
+.cursor-rotulo{position:fixed;left:0;top:0;font-size:12px;font-weight:500;color:var(--noite);background:var(--amarelo);padding:4px 10px;border-radius:20px;opacity:0;transform:translate(18px,18px) scale(.8);transition:opacity .25s,transform .35s var(--ease-out);white-space:nowrap}
+.sobre-torre .cursor-rotulo{opacity:1;transform:translate(18px,18px) scale(1)}
+.sobre-torre .cursor-anel{width:80px;height:80px;border-color:var(--amarelo)}
+
+/* =====================================================================
+   3. NAVEGAÇÃO (faixa da cobertura Shell)
+   ===================================================================== */
+.cobertura{position:fixed;top:0;left:0;right:0;z-index:50;height:var(--nav-h);background:var(--amarelo);color:var(--noite);transition:height .5s var(--ease-out),box-shadow .5s}
+.cobertura::after{content:"";position:absolute;left:0;right:0;bottom:-5px;height:5px;background:var(--vermelho)}
+.nav-progresso{position:absolute;left:0;right:0;bottom:-5px;height:5px;background:#FFE36B;transform-origin:left;transform:scaleX(0);z-index:1;mix-blend-mode:screen}
+.compacta .cobertura{height:46px;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.cobertura .wrap{display:flex;align-items:center;justify-content:space-between;gap:20px;height:100%}
+.marca{font-weight:600;font-size:20px;letter-spacing:.01em;text-decoration:none;white-space:nowrap}
+.nav-links{display:flex;gap:4px}
+.nav-links a{position:relative;text-decoration:none;font-size:14px;font-weight:500;padding:6px 12px;border-radius:20px;display:inline-block;transition:background .3s}
+.nav-links a:hover{background:rgba(11,24,40,.1)}
+.nav-links a.ativo{background:var(--noite);color:var(--amarelo)}
+.programa{font-size:14px;font-weight:500;white-space:nowrap}
+.wrap{max-width:1240px;margin:0 auto;padding:0 32px}
+
+/* Conteúdo rola por cima da cena */
+#smooth-wrapper{position:relative;z-index:2}
+#smooth-content{will-change:transform}
+
+/* =====================================================================
+   4. ABERTURA
+   ===================================================================== */
+.hero{position:relative;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:center;padding:calc(var(--nav-h) + 48px) 0 40px}
+.hero::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(11,24,40,.92) 0%,rgba(11,24,40,.55) 42%,rgba(11,24,40,0) 70%);pointer-events:none}
+.hero .wrap{position:relative;width:100%}
+.hero-copia{max-width:640px}
+h1{font-size:clamp(54px,7.4vw,118px);line-height:.94;font-weight:500;letter-spacing:-.03em;margin:0 0 28px}
+h1 .linha{display:block}
+.lead{font-size:clamp(18px,1.55vw,21px);line-height:1.55;color:var(--luz);max-width:33em;margin:0 0 16px;font-weight:300}
+.lead strong{font-weight:500}
+.fonte-curta{color:var(--nevoa);font-size:14px;margin:0}
+
+/* Visores da bomba */
+.bomba{margin-top:44px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;max-width:980px;position:relative}
+.visor{position:relative;display:flex;flex-direction:column;gap:12px;justify-content:space-between;
+  background:linear-gradient(180deg,rgba(7,17,29,.86),rgba(7,17,29,.7)) padding-box,linear-gradient(160deg,rgba(251,206,7,.45),rgba(255,255,255,.06) 40%,rgba(255,255,255,.03)) border-box;
+  border:1px solid transparent;border-radius:12px;padding:16px 18px 18px;backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);overflow:hidden}
+.visor::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px);mix-blend-mode:overlay}
+.visor-rotulo{font-size:15px;font-weight:500;line-height:1.25}
+.visor-rotulo small{display:block;font-size:13px;font-weight:400;color:var(--nevoa);margin-top:2px}
+.seg7{height:54px;width:auto;display:block;filter:drop-shadow(0 0 8px rgba(251,206,7,.5))}
+.seg7 .on{fill:var(--amarelo)}
+.seg7 .off{fill:rgba(251,206,7,.07)}
+.visor-num{display:flex;align-items:baseline;gap:10px}
+.visor-num .depois{font-size:15px;color:var(--nevoa);white-space:nowrap}
+.visor.alerta .seg7 .on{fill:#FF5A5E}
+.visor.alerta .seg7{filter:drop-shadow(0 0 8px rgba(255,90,94,.55))}
+.visor.alerta .seg7 .off{fill:rgba(255,90,94,.07)}
+.visor.ligado .seg7{animation:ligar .7s steps(1) 1}
+@keyframes ligar{0%{opacity:.2}12%{opacity:1}22%{opacity:.35}34%{opacity:1}46%{opacity:.6}58%{opacity:1}}
+.visor.pulso{animation:pulso-visor .8s var(--ease-out)}
+@keyframes pulso-visor{0%{box-shadow:0 0 0 0 rgba(251,206,7,.55)}100%{box-shadow:0 0 0 18px rgba(251,206,7,0)}}
+
+.rolar-dica{display:flex;align-items:center;gap:14px;margin-top:40px;color:var(--nevoa);font-size:14px}
+.rolar-linha{width:1px;height:46px;background:rgba(255,255,255,.15);position:relative;overflow:hidden}
+.rolar-linha::after{content:"";position:absolute;left:0;top:-40%;width:1px;height:40%;background:var(--amarelo);animation:gota 1.8s var(--ease-out) infinite}
+@keyframes gota{to{top:100%}}
+
+/* =====================================================================
+   5. HISTÓRIA EM 3D (seção fixada na rolagem)
+   ===================================================================== */
+.historia{position:relative;min-height:100vh;min-height:100svh}
+.historia .wrap{min-height:100vh;display:flex;align-items:center;padding-top:80px;padding-bottom:80px}
+.movimento .historia .wrap{height:100vh;height:100svh;min-height:0;padding-top:0;padding-bottom:0}
+.passos{list-style:none;margin:0;padding:0;position:relative;width:min(440px,100%)}
+.passo{background:var(--vidro-a) padding-box,var(--borda-luz) border-box;border:1px solid transparent;border-radius:var(--r-painel);padding:26px 28px;backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);margin-bottom:16px}
+.movimento .passo{position:absolute;left:0;top:50%;transform:translateY(-50%);margin:0;width:100%;opacity:0;visibility:hidden}
+.movimento .passos{height:300px}
+.passo-n{font-size:13px;color:var(--nevoa);display:block;margin-bottom:10px}
+.passo-titulo{font-size:clamp(26px,2.6vw,36px);line-height:1.1;font-weight:500;letter-spacing:-.015em;margin:0 0 12px}
+.passo-texto{color:var(--nevoa);margin:0;font-size:16px}
+.historia-barra{position:absolute;right:32px;top:50%;transform:translateY(-50%);width:2px;height:180px;background:rgba(255,255,255,.1);border-radius:2px;display:none}
+.movimento .historia-barra{display:block}
+.historia-barra span{position:absolute;inset:0;background:var(--amarelo);transform-origin:top;transform:scaleY(0);border-radius:2px;box-shadow:0 0 12px rgba(251,206,7,.6)}
+.dica-clique{font-size:13px;color:var(--apagado);margin-top:12px}
+
+/* =====================================================================
+   6. PAINÉIS DE VIDRO
+   ===================================================================== */
+main.wrap{position:relative;padding-top:24px}
+section{margin:0 0 28px}
+.painel{position:relative;background:var(--vidro-a) padding-box,var(--borda-luz) border-box;border:1px solid transparent;border-radius:var(--r-painel);padding:32px;
+  backdrop-filter:blur(20px) saturate(140%);-webkit-backdrop-filter:blur(20px) saturate(140%);isolation:isolate}
+/* luz que segue o cursor */
+.painel::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;opacity:0;transition:opacity .5s;
+  background:radial-gradient(520px circle at var(--mx,50%) var(--my,0%),rgba(251,206,7,.075),transparent 45%)}
+.painel:hover::before{opacity:1}
+/* linha de varredura quando o painel "acende" */
+.painel::after{content:"";position:absolute;left:24px;right:24px;top:-1px;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--amarelo),transparent);transform:scaleX(0);opacity:0;pointer-events:none}
+.painel.aceso::after{animation:varrer 1.4s var(--ease-out) forwards}
+@keyframes varrer{0%{transform:scaleX(0);opacity:1}60%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+
+h2{font-size:clamp(26px,2.4vw,32px);line-height:1.15;font-weight:500;margin:0 0 8px;letter-spacing:-.015em}
+h3{font-size:19px;font-weight:500;margin:0 0 4px}
+.desc{color:var(--nevoa);margin:0 0 24px;max-width:46em}
+.dupla{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;margin-bottom:28px}
+.dupla.matriz-larga{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+.dupla section{margin:0}
+.cab{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+
+.botao{position:relative;overflow:hidden;background:rgba(255,255,255,.03);border:1px solid var(--fio2);border-radius:999px;padding:9px 18px;font-size:14px;cursor:pointer;color:var(--luz);transition:border-color .3s,background .3s}
+.botao:hover{border-color:var(--nevoa);background:rgba(255,255,255,.06)}
+.botao.primario{background:var(--amarelo);border-color:var(--amarelo);color:var(--noite);font-weight:500}
+.botao.primario::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.65),transparent);transform:skewX(-20deg);transition:left .7s var(--ease-out)}
+.botao.primario:hover::after{left:130%}
+
+/* Legenda */
+.legenda{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;color:var(--nevoa);margin:0 0 18px;padding:0;list-style:none}
+.legenda li{display:flex;align-items:center;gap:8px}
+.amostra{width:14px;height:14px;border-radius:3px;flex:none}
+.am-hoje{background:var(--amarelo);box-shadow:0 0 10px rgba(251,206,7,.5)}
+.am-plano{background:var(--hachura);outline:1px solid rgba(251,206,7,.6);outline-offset:-1px}
+.am-fora{background:var(--fora)}
+.am-parcial{background:rgba(251,206,7,.38)}
+.bolinha{width:10px;height:10px;border-radius:50%;flex:none}
+
+/* Carrinhos por posto */
+.pl-cab,.pl-row{display:grid;grid-template-columns:170px minmax(0,1fr) 64px 56px 72px;gap:16px;align-items:center}
+.pl-cab{font-size:13px;color:var(--nevoa);padding:0 12px 8px}
+.pl-cab span:nth-child(n+3){text-align:right}
+.pl-row{width:100%;background:transparent;border:1px solid transparent;border-radius:10px;padding:10px 12px;text-align:left;cursor:pointer;transition:background .35s,border-color .35s,transform .45s var(--ease-out)}
+.pl-row:hover{background:rgba(255,255,255,.045);transform:translateX(4px)}
+.pl-row.is-sel{background:rgba(251,206,7,.06);border-color:rgba(251,206,7,.35)}
+.pl-nome{font-weight:500;line-height:1.2}
+.pl-nome small{display:block;font-weight:400;color:var(--nevoa);font-size:13px}
+.pl-num{text-align:right;font-variant-numeric:tabular-nums;font-size:17px}
+.pl-num.forte{font-weight:600}
+.pl-num.zero{color:#FF7376;font-weight:600}
+.pl-c{color:var(--nevoa)}
+.pista{position:relative;height:24px}
+.barra{position:absolute;inset:0;border-radius:0 5px 5px 0;overflow:hidden;background:rgba(255,255,255,.03)}
+.seg{position:absolute;top:0;bottom:0;transform-origin:left center}
+.seg+.seg{border-left:2px solid rgba(11,24,40,.9)}
+.s-hoje{background:linear-gradient(180deg,#FFE04D,var(--amarelo) 55%,#E2B800)}
+.s-plano{background:var(--hachura);background-size:7px 7px}
+.pl-row:hover .s-plano{animation:listras .8s linear infinite}
+@keyframes listras{to{background-position:14px 0}}
+.s-fora{background:var(--fora)}
+.pl-row:hover .s-hoje{box-shadow:0 0 18px rgba(251,206,7,.55)}
+.l650{position:absolute;top:-7px;bottom:-7px;width:2px;background:var(--vermelho);left:65%;margin-left:-1px;pointer-events:none;box-shadow:0 0 10px rgba(221,29,33,.8);transform-origin:center}
+.eixo{display:grid;grid-template-columns:170px minmax(0,1fr) 64px 56px 72px;gap:16px;padding:6px 12px 0;font-size:12px;color:var(--apagado)}
+.eixo-escala{position:relative;height:18px;font-variant-numeric:tabular-nums}
+.eixo-escala span{position:absolute;transform:translateX(-50%)}
+.eixo-escala span:first-child{transform:none}
+.eixo-escala span:last-child{transform:translateX(-100%)}
+.eixo-escala .m650{color:#FF7376;font-weight:500}
+.total-linha{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:24px;padding-top:22px;border-top:1px solid var(--fio)}
+.cifra{font-size:clamp(34px,3.4vw,46px);font-weight:500;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.cifra-rot{color:var(--nevoa);font-size:14px;margin-top:6px;max-width:22em}
+
+/* Detalhe do posto */
+.detalhe{margin-top:24px;border-top:1px solid var(--fio);padding-top:24px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:36px}
+.comp{display:grid;grid-template-columns:150px minmax(0,1fr) 92px;gap:12px;align-items:center;padding:6px 0;font-size:15px;border-radius:6px}
+.comp-nome{display:flex;gap:8px;align-items:baseline}
+.comp-nome .bolinha{transform:translateY(-1px)}
+.comp small{display:block;color:var(--nevoa);font-size:12px;line-height:1.2}
+.comp-pista{position:relative;height:14px}
+.comp-trilho{position:absolute;top:0;bottom:0;left:0;border-radius:0 4px 4px 0;overflow:hidden;display:flex}
+.comp-trilho span{height:100%;transform-origin:left center}
+.comp-trilho span+span{border-left:2px solid rgba(11,24,40,.9)}
+.comp-val{text-align:right;font-variant-numeric:tabular-nums;color:var(--nevoa);font-size:14px;white-space:nowrap}
+.comp-val b{color:var(--luz);font-weight:500}
+.pilar-rot{font-size:13px;color:var(--apagado);margin:12px 0 2px}
+.pilar-rot:first-of-type{margin-top:0}
+.fatos{list-style:none;margin:0;padding:0;font-size:15px}
+.fatos li{padding:10px 0;border-bottom:1px solid var(--fio);display:grid;grid-template-columns:130px 1fr;gap:12px}
+.fatos li span:first-child{color:var(--nevoa)}
+.print-mini{display:block;width:100%;max-width:420px;margin:16px 0 0;padding:0;border:1px solid var(--fio2);border-radius:10px;overflow:hidden;background:#fff;cursor:zoom-in;text-align:left;transition:border-color .3s,transform .45s var(--ease-out)}
+.print-mini:hover{border-color:var(--amarelo);transform:translateY(-2px)}
+.print-mini img{display:block;width:100%;height:auto;max-height:150px;object-fit:cover;object-position:top left}
+.print-mini span{display:block;background:var(--vidro2);color:var(--luz);font-size:13px;padding:7px 12px}
+
+/* Raio-X */
+.raio{display:grid;grid-template-columns:150px repeat(7,minmax(0,1fr)) 62px;gap:4px;font-size:14px;align-items:stretch}
+.rx-cab{color:var(--nevoa);font-size:12.5px;line-height:1.2;padding:0 2px 6px;text-align:center;display:flex;flex-direction:column;justify-content:flex-end}
+.rx-cab small{color:var(--apagado);font-size:12px}
+.rx-cab.rx-sep{border-left:1px dashed var(--fio2)}
+.raio .curto{display:none}
+.rx-posto{background:none;border:0;border-radius:6px;padding:7px 8px;text-align:left;font-weight:500;cursor:pointer;transition:background .3s}
+.rx-posto:hover{background:rgba(255,255,255,.06)}
+.rx-posto.is-sel{background:rgba(251,206,7,.1);color:var(--amarelo)}
+.rx{border-radius:6px;min-height:34px;display:grid;place-items:center;font-variant-numeric:tabular-nums;font-weight:500}
+.rx.cheio{background:linear-gradient(180deg,#FFE04D,var(--amarelo));color:var(--noite)}
+.rx.parcial{color:var(--luz);text-shadow:0 0 6px var(--noite)}
+.rx.fora{background:rgba(59,79,102,.55);color:var(--nevoa)}
+.rx-tot{display:flex;align-items:center;justify-content:flex-end;font-variant-numeric:tabular-nums;padding-right:4px;font-size:15px}
+.rx-cab.rx-tot{align-items:flex-end;font-size:12.5px}
+.rx-pe{border-top:1px solid var(--fio);margin-top:6px;padding:9px 2px 0;text-align:center;color:var(--nevoa);font-size:13px;font-variant-numeric:tabular-nums}
+.rx-pe:first-of-type{text-align:left}
+.rx-pe.rx-tot{display:block;text-align:right;color:var(--luz);font-weight:500}
+
+/* Matriz posto x modelo */
+.matriz{display:grid;grid-template-columns:136px repeat(4,minmax(0,1fr));gap:5px;font-size:14px}
+.mz-cab{color:var(--nevoa);font-size:13px;padding:0 4px 8px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:5px;line-height:1.2;overflow-wrap:anywhere}
+.mz-cab .curto,.so-movel{display:none}
+.mz-posto{padding:8px 6px;font-weight:500;display:flex;align-items:center;line-height:1.2}
+.mz-cel{min-height:48px;border-radius:8px;background:rgba(255,255,255,.025);border:1px solid transparent;display:flex;align-items:center;gap:5px;padding:8px;flex-wrap:wrap;transition:background .3s,border-color .3s,transform .4s var(--ease-out)}
+button.mz-cel{cursor:pointer;background:rgba(255,255,255,.055);flex-direction:column;align-items:stretch;justify-content:center;gap:6px;text-align:left}
+button.mz-cel:hover{border-color:var(--fio2);background:rgba(255,255,255,.09);transform:translateY(-2px)}
+button.mz-cel.ativo{border-color:var(--amarelo);box-shadow:0 0 0 3px rgba(251,206,7,.12)}
+.mz-vazio::after{content:"";width:4px;height:4px;border-radius:50%;background:var(--fio2);margin:auto}
+.mz-num{display:flex;align-items:center;gap:7px;color:var(--luz);font-variant-numeric:tabular-nums;font-size:14px;line-height:1}
+.mz-falta{width:7px;height:7px;border-radius:50%;background:var(--alerta);box-shadow:0 0 8px var(--alerta);flex:none}
+.mz-bar{display:flex;height:7px;border-radius:0 3px 3px 0;overflow:hidden}
+.mz-bar span{height:100%;flex:none}
+.mz-c{background:currentColor;box-shadow:0 0 10px currentColor}
+.mz-p{background:repeating-linear-gradient(45deg,currentColor 0 2px,transparent 2px 4px)}
+
+/* Por modelo */
+.resp{display:grid;grid-template-columns:130px minmax(0,1fr) 72px;gap:14px;align-items:center;width:100%;padding:9px 8px;background:transparent;border:1px solid transparent;border-radius:10px;text-align:left;cursor:pointer;transition:background .3s,border-color .3s}
+.resp:hover{background:rgba(255,255,255,.045)}
+.resp.ativo{border-color:var(--amarelo)}
+.resp-nome{font-weight:500;line-height:1.2}
+.resp-trilho{display:block;height:22px}
+.resp-barra{display:flex;gap:2px;height:22px}
+.resp-barra span{height:100%;min-width:3px;border-radius:4px;transform-origin:left center;background:color-mix(in srgb,currentColor 22%,transparent)}
+.resp-barra span.feito{background:currentColor;box-shadow:0 0 12px currentColor}
+.resp-barra span.listra{background:repeating-linear-gradient(45deg,currentColor 0 2px,transparent 2px 5px);outline:1.5px solid currentColor;outline-offset:-1.5px}
+.resp-n{text-align:right;color:var(--luz);font-size:15px;font-variant-numeric:tabular-nums;line-height:1.2}
+.resp-n small{display:block;color:var(--nevoa);font-size:12.5px}
+.nota{font-size:13px;color:var(--apagado);margin:14px 0 0}
+
+/* Lista de conferência */
+.filtros{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:flex-end;margin:0 0 18px}
+.filtro{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--nevoa)}
+select{appearance:none;background:rgba(24,44,69,.8) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%239DB0C3' stroke-width='1.6' fill='none'/%3E%3C/svg%3E") no-repeat right 12px center;border:1px solid var(--fio2);border-radius:999px;color:var(--luz);font:inherit;font-size:16px;padding:8px 36px 8px 16px;min-width:150px;transition:border-color .3s}
+select:hover{border-color:var(--nevoa)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--fio2);background:rgba(255,255,255,.02);border-radius:999px;padding:7px 13px;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;color:var(--luz);transition:background .3s,color .3s,border-color .3s,transform .3s var(--ease-out)}
+.chip:hover{border-color:var(--nevoa);transform:translateY(-1px)}
+.chip[aria-pressed="true"]{background:var(--luz);color:var(--noite);border-color:var(--luz)}
+.contagem{font-size:14px;color:var(--nevoa);margin:0 0 10px}
+.lista{list-style:none;margin:0;padding:0;border-top:1px solid var(--fio)}
+.acao{border-bottom:1px solid var(--fio);transition:background .3s}
+.acao:hover{background:rgba(255,255,255,.025)}
+.acao-linha{display:grid;grid-template-columns:40px minmax(0,1fr) 130px 190px 84px 92px 34px;gap:14px;align-items:center;padding:13px 6px}
+.marcar{position:relative;width:30px;height:30px;border-radius:50%;border:2px solid var(--fio2);background:transparent;cursor:pointer;display:grid;place-items:center;padding:0;transition:border-color .3s,background .3s,transform .3s var(--ease-out)}
+.marcar:hover{border-color:var(--nevoa);transform:scale(1.08)}
+.marcar svg{width:16px;height:16px;opacity:0;transform:scale(.4);transition:opacity .25s,transform .45s var(--ease-out)}
+.marcar[aria-pressed="true"]{background:var(--ok);border-color:var(--ok)}
+.marcar[aria-pressed="true"] svg{opacity:1;transform:scale(1)}
+.marcar.pulso::after{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid var(--ok);animation:onda .7s var(--ease-out) forwards}
+@keyframes onda{from{transform:scale(1);opacity:1}to{transform:scale(2.4);opacity:0}}
+.acao-texto{line-height:1.35}
+.acao-texto small{display:block;color:var(--nevoa);font-size:13px;margin-bottom:2px}
+.acao-texto span{transition:color .3s}
+.acao.feita .acao-texto>span{color:var(--nevoa);text-decoration:line-through;text-decoration-color:rgba(157,176,195,.5)}
+.tag{display:inline-flex;align-items:center;gap:7px;font-size:14px}
+.resp-txt{font-size:14px;font-variant-numeric:tabular-nums}
+.pts{text-align:right;font-variant-numeric:tabular-nums;font-size:15px}
+.pts small{display:block;color:var(--nevoa);font-size:12px}
+.prazo{font-size:14px;color:var(--nevoa)}
+.prazo.urgente{color:#6FE0A6;font-weight:500}
+.abrir{width:30px;height:30px;border:1px solid transparent;border-radius:50%;background:transparent;cursor:pointer;display:grid;place-items:center;padding:0;color:var(--nevoa);transition:border-color .3s}
+.abrir:hover{border-color:var(--fio2)}
+.abrir svg{transition:transform .45s var(--ease-out)}
+.abrir[aria-expanded="true"] svg{transform:rotate(180deg)}
+.acao-extra{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;padding:4px 6px 18px 60px;font-size:15px}
+.acao-extra[hidden]{display:none}
+.acao-extra p{margin:0 0 8px}
+.acao-extra table{margin-top:2px;font-size:14px}
+.rot{color:var(--nevoa);font-size:13px;display:block;margin-bottom:3px}
+.original{font-size:14px;color:var(--nevoa);background:rgba(0,0,0,.22);border-radius:8px;padding:8px 10px}
+.vazio-lista{padding:28px 4px;color:var(--nevoa)}
+.rodape-lista{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:20px}
+.estado-salvo{display:flex;align-items:flex-start;gap:9px;font-size:13px;color:var(--nevoa);margin:14px 0 0;max-width:60em}
+.estado-salvo::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok);flex:none;margin-top:5px}
+.estado-salvo.alerta{color:#FF8A8D}
+.estado-salvo.espera::before{background:var(--amarelo);box-shadow:0 0 8px var(--amarelo);animation:piscar 1s ease-in-out infinite}
+@keyframes piscar{50%{opacity:.25}}
+.marcar[aria-disabled="true"]{opacity:.4;cursor:not-allowed}
+.botao.perigo{border-color:#FF5A5E;color:#FF8A8D;background:rgba(255,90,94,.08)}
+.estado-salvo.alerta::before{background:#FF5A5E;box-shadow:0 0 8px #FF5A5E}
+
+/* Caixa do print */
+.quem-marca{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px;background:rgba(5,12,22,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.quem-marca[hidden]{display:none}
+.quem-caixa{width:min(920px,100%);max-height:calc(100vh - 32px);overflow:auto;background:var(--vidro2);border:1px solid var(--fio2);border-radius:var(--r-painel);padding:26px;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.quem-caixa .desc{margin-bottom:16px}
+.print-img{background:#fff;border-radius:8px;overflow:auto}
+.print-img img{display:block;width:100%;height:auto;min-width:560px}
+
+/* Na pista, por modelo */
+.lub-cab,.lub-row{display:grid;grid-template-columns:150px minmax(0,1fr) 64px 72px;gap:14px;align-items:center}
+.lub-cab{font-size:13px;color:var(--nevoa);padding-bottom:6px}
+.lub-cab span:nth-child(n+3){text-align:right}
+.lub-row{padding:6px 0;font-size:15px}
+.lp{position:relative;height:18px;background:rgba(255,255,255,.035);border-radius:0 5px 5px 0}
+.lp-b{position:absolute;inset:0 auto 0 0;display:flex;gap:1px;border-radius:0 5px 5px 0;overflow:hidden;transform-origin:left center}
+.lp-b span{height:100%;min-width:2px}
+.lub-row .num{text-align:right;font-variant-numeric:tabular-nums}
+.lub-row .num.zero{color:#FF7376;font-weight:600}
+.lub-row .num.fraco{color:var(--nevoa)}
+.lub-row.soma{border-top:1px solid var(--fio);margin-top:6px;padding-top:12px!important;font-weight:500}
+
+/* Quanto está na pista */
+.sb-cab,.sb-row{display:grid;grid-template-columns:150px minmax(0,1fr) 70px 52px;gap:14px;align-items:center}
+.sb-cab{font-size:13px;color:var(--nevoa);padding-bottom:6px}
+.sb-cab span:nth-child(n+3),.sb-row .num{text-align:right}
+.sb-row{padding:6px 0;font-size:15px}
+.sb-row .num{font-variant-numeric:tabular-nums}
+.sb-pista{position:relative;height:18px;background:rgba(255,255,255,.035);border-radius:0 5px 5px 0}
+.sb-barra{position:absolute;inset:0 auto 0 0;border-radius:0 5px 5px 0;background:linear-gradient(90deg,#7A6200,#B89400);transform-origin:left center}
+.sb-row.bateu .sb-barra{background:linear-gradient(90deg,#B89400,var(--amarelo));box-shadow:0 0 14px rgba(251,206,7,.35)}
+.sb-pista i{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--luz);opacity:.75}
+.sb-falta{font-size:13px;color:var(--nevoa);line-height:1.25}
+.sb-falta.forte{color:#FF8A8D}
+.sb-row.bateu .num:nth-child(3){color:#6FE0A6;font-weight:500}
+
+/* Pede atenção */
+.fora-lista{list-style:none;margin:0;padding:0}
+.fora-item{display:grid;grid-template-columns:170px minmax(0,1fr) minmax(0,1.15fr) 56px;gap:14px;align-items:center;padding:12px 6px;border-bottom:1px solid var(--fio);font-size:15px;border-radius:6px;transition:background .3s}
+.fora-item:hover{background:rgba(255,255,255,.03)}
+.fora-item .num{text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
+.fora-obs{color:var(--nevoa);font-size:14px}
+.fora-nome{font-weight:500}.fora-nome small{display:flex;align-items:center;gap:6px;font-weight:400;font-size:12.5px;color:var(--nevoa)}
+.fora-chip{display:inline-block;background:rgba(59,79,102,.5);border-radius:5px;padding:2px 8px;margin:2px 5px 2px 0;font-size:13.5px}
+.fora-chip b{font-weight:500;color:var(--luz)}
+.fora-chip.ruim b{color:#FF8A8D}
+.mudou{margin:-10px 0 22px;padding:10px 14px;border-left:3px solid var(--amarelo);background:rgba(251,206,7,.06);border-radius:0 8px 8px 0;font-size:15px;color:var(--luz);max-width:60em}
+.mudou strong{font-weight:500}
+.sugestao{margin:16px 0 0;padding:12px 14px;border:1px dashed var(--fio2);border-radius:10px;font-size:15px;color:var(--nevoa)}
+.sugestao strong{color:var(--luz);font-weight:500}
+
+table{border-collapse:collapse;width:100%;font-size:15px;margin-top:12px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--fio);text-align:right;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--nevoa);font-weight:400;font-size:13px}
+
+footer{color:var(--nevoa);font-size:14px;padding:20px 0 72px;max-width:60em}
+footer p{margin:0 0 8px}
+
+/* Dica e aviso */
+#dica{position:fixed;z-index:60;pointer-events:none;background:rgba(9,20,34,.92);backdrop-filter:blur(10px);border:1px solid var(--fio2);color:var(--luz);font-size:14px;line-height:1.35;padding:8px 12px;border-radius:8px;max-width:280px;opacity:0;transform:translateY(4px);transition:opacity .15s,transform .25s var(--ease-out)}
+#dica.on{opacity:1;transform:none}
+#aviso{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(24px);background:var(--luz);color:var(--noite);padding:11px 18px;border-radius:999px;font-size:15px;opacity:0;transition:opacity .25s,transform .45s var(--ease-out);z-index:70;pointer-events:none;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+#aviso.on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* =====================================================================
+   7. RESPONSIVO E PREFERÊNCIAS
+   ===================================================================== */
+@media (max-width:1060px){
+  .nav-links{display:none}
+  .dupla,.dupla.matriz-larga{grid-template-columns:1fr}
+  .detalhe{grid-template-columns:1fr}
+  .acao-linha{grid-template-columns:40px minmax(0,1fr) 130px 84px 34px}
+  .acao-linha .resp-txt,.acao-linha .prazo{display:none}
+  .hero::before{background:linear-gradient(180deg,rgba(11,24,40,.88) 0%,rgba(11,24,40,.6) 55%,rgba(11,24,40,.2) 100%)}
+}
+@media (max-width:720px){
+  :root{--nav-h:52px}
+  .wrap{padding:0 16px}
+  .painel{padding:22px 16px}
+  .programa{display:none}
+  .hero{padding-top:calc(var(--nav-h) + 32px);justify-content:flex-start}
+  .bomba{grid-template-columns:1fr;gap:10px;margin-top:32px}
+  .visor{flex-direction:row;align-items:center}
+  .seg7{height:40px}
+  .movimento .historia .wrap{align-items:flex-end;padding-bottom:28px}
+  .movimento .passo{top:auto;bottom:0;transform:none}
+  .movimento .passos{height:260px}
+  .historia-barra{right:12px;height:120px;top:30%}
+  .pl-cab,.pl-row{grid-template-columns:minmax(0,1fr) 48px 64px;grid-template-areas:"nome np tot" "barra barra barra";gap:8px 10px}
+  .pl-cab span:nth-child(2),.pl-cab span:nth-child(3),.pl-row .pl-c{display:none}
+  .pl-cab span:nth-child(1){grid-area:nome}.pl-cab span:nth-child(4){grid-area:np}.pl-cab span:nth-child(5){grid-area:tot}
+  .pl-nome{grid-area:nome}.pl-row .pista{grid-area:barra}
+  .pl-row .pl-p{grid-area:np}.pl-row .forte{grid-area:tot}
+  .pl-num{font-size:15px}
+  .pl-nome small{display:inline;margin-left:6px}
+  .pl-row:hover{transform:none}
+  .eixo{grid-template-columns:1fr;padding:6px 12px 0}
+  .eixo>span{display:none}
+  .total-linha{grid-template-columns:1fr}
+  .matriz{grid-template-columns:92px repeat(4,minmax(0,1fr));font-size:13px}
+  .mz-cab{font-size:11px;padding:0 2px 6px;overflow-wrap:normal}
+  .mz-cab .longo{display:none}
+  .mz-cab .curto{display:inline;white-space:nowrap;font-size:12px}
+  .mz-posto{font-size:12.5px;padding:6px 2px}
+  button.mz-cel{padding:6px}
+  .acao-linha{grid-template-columns:36px minmax(0,1fr) 34px;gap:10px}
+  .acao-linha .tag,.acao-linha .pts{display:none}
+  .so-movel{display:inline}
+  .acao-extra{grid-template-columns:1fr;padding-left:46px}
+  .comp{grid-template-columns:112px minmax(0,1fr) 72px}
+  .fatos li{grid-template-columns:110px 1fr}
+  .resp{grid-template-columns:96px minmax(0,1fr) 56px;gap:10px}
+  .sb-cab,.sb-row{grid-template-columns:96px minmax(0,1fr) 58px 34px;gap:10px}
+  .lub-cab,.lub-row{grid-template-columns:96px minmax(0,1fr) 44px 52px;gap:10px}
+  .painel,.passo,.visor{backdrop-filter:none;-webkit-backdrop-filter:none}
+  .painel,.passo{background:rgba(15,30,49,.9) padding-box,var(--borda-luz) border-box}
+  .rot3d b{font-size:10.5px!important;writing-mode:vertical-rl;transform:rotate(180deg)}.rot3d span{font-size:11px;writing-mode:vertical-rl;transform:rotate(180deg);margin-top:3px}
+  .rot3d::after{height:8px}
+  .raio{grid-template-columns:74px repeat(7,minmax(0,1fr)) 38px;gap:2px;font-size:11.5px}
+  .raio .longo{display:none}.raio .curto{display:inline}
+  .rx-cab{font-size:11px;padding:0 0 4px;align-items:center}.rx-cab small{font-size:10px}.rx-cab .curto{writing-mode:vertical-rl;transform:rotate(180deg);margin-bottom:4px}
+  .rx-posto{padding:6px 2px;font-size:12px}.rx{min-height:30px;border-radius:4px}
+  .rx-tot,.rx-cab.rx-tot{font-size:11.5px;padding-right:0}.rx-pe{font-size:10.5px}
+  .fora-item{grid-template-columns:minmax(0,1fr) auto!important;gap:8px 12px!important}
+  .fora-item .fora-nome{grid-area:1/1}.fora-item>.num{grid-area:1/2;align-self:start;text-align:right}.fora-item .fora-comp,.fora-item>.fora-obs{grid-column:1/-1}
+  .rot3d .longo{display:none}.rot3d .curto{display:inline}
+  .rot650{font-size:11px;padding:2px 7px}
+  .quem-caixa{padding:18px 14px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important}
+}
+@media (forced-colors:active){
+  .s-hoje,.s-plano,.s-fora,.resp-barra span,.mz-bar span,.lp-b span{forced-color-adjust:none}
+}
+</style>
+</head>
+<body>
+
+<!-- Camadas fixas (fora do conteúdo que rola) -->
+<canvas id="cena" aria-hidden="true"></canvas>
+<div class="luz-cobertura" aria-hidden="true"></div>
+<div id="rotulos3d" aria-hidden="true"></div>
+<div class="grao" aria-hidden="true"></div>
+<div class="cursor" aria-hidden="true"><span class="cursor-anel"></span><span class="cursor-ponto"></span><span class="cursor-rotulo">Abrir posto</span></div>
+
+<header class="cobertura" data-intro>
+  <div class="wrap">
+    <a class="marca" href="#topo">Rede São Roque</a>
+    <nav class="nav-links" aria-label="Seções">
+      <a href="#s-pontos">Carrinhos</a>
+      <a href="#s-raio">Raio-X</a>
+      <a href="#s-mapa">Modelos</a>
+      <a href="#acoes">Conferência</a>
+      <a href="#s-lub">Pista</a>
+      <a href="#s-sb">Exposição</a>
+      <a href="#s-fora">Atenção</a>
+    </nav>
+    <span class="programa">Promoção carrinhos Shell</span>
+  </div>
+  <span class="nav-progresso" aria-hidden="true"></span>
+</header>
+
+<div id="smooth-wrapper">
+<div id="smooth-content">
+
+  <!-- ============ ABERTURA ============ -->
+  <section class="hero" id="topo" aria-labelledby="t-hero">
+    <div class="wrap">
+      <div class="hero-copia">
+        <h1 id="t-hero" data-intro><span class="linha">Estoque de</span> <span class="linha">carrinhos</span></h1>
+        <p class="lead" id="lead" data-intro></p>
+        <p class="fonte-curta" data-intro>Estoque lido do Petros em 18/12/2026, das 10h06 às 10h12. É a quantidade no sistema, não contagem física.</p>
+      </div>
+      <div class="bomba" aria-label="Resumo do estoque">
+        <div class="visor" data-intro>
+          <div class="visor-rotulo">Postos conferidos<small>Marque na lista de conferência</small></div>
+          <div class="visor-num"><span id="v-feitas"></span><span class="depois" id="v-feitas-rot">de 16</span></div>
+        </div>
+        <div class="visor" id="visor-alerta" data-intro>
+          <div class="visor-rotulo">Pista vazia<small>Postos com carrinho só no central</small></div>
+          <div class="visor-num"><span id="v-alerta"></span><span class="depois" id="v-alerta-rot">postos</span></div>
+        </div>
+        <div class="visor" data-intro>
+          <div class="visor-rotulo">Carrinhos na rede<small id="v-total-rot">No sistema, em 16 postos</small></div>
+          <div class="visor-num"><span id="v-total"></span></div>
+        </div>
+        <p class="sr" id="bomba-sr"></p>
+      </div>
+      <div class="rolar-dica" data-intro><span class="rolar-linha"></span><span id="rolar-txt">Role para ver os 16 postos em 3D</span></div>
+    </div>
+  </section>
+
+  <!-- ============ HISTÓRIA EM 3D ============ -->
+  <section class="historia" id="historia" aria-labelledby="t-historia">
+    <h2 id="t-historia" class="sr">Os postos da rede em 3D</h2>
+    <div class="wrap">
+      <ol class="passos" id="passos"></ol>
+    </div>
+    <div class="historia-barra" aria-hidden="true"><span></span></div>
+  </section>
+
+  <main class="wrap">
+
+  <section class="painel" aria-labelledby="t-pontos" id="s-pontos">
+    <div class="cab">
+      <div>
+        <h2 id="t-pontos">Onde estão os carrinhos</h2>
+        <p class="desc" id="pontos-desc"></p>
+        <p class="mudou" id="mudou"></p>
+      </div>
+      <button class="botao" id="btn-tabela" aria-expanded="false" aria-controls="tabela-pontos">Ver em tabela</button>
+    </div>
+    <ul class="legenda">
+      <li><span class="amostra am-hoje"></span>Estoque central</li>
+      <li><span class="amostra am-plano"></span>Na pista</li>
+      <li><span class="amostra am-fora"></span>Troca de óleo</li>
+      <li><span class="amostra" style="width:3px;background:var(--vermelho);border-radius:0"></span><span id="leg-media">Média por posto</span></li>
+    </ul>
+    <div class="pl-cab" aria-hidden="true"><span>Posto</span><span></span><span>Central</span><span>Pista</span><span>Total</span></div>
+    <div id="pontos-linhas" role="group" aria-label="Postos"></div>
+    <div class="eixo" aria-hidden="true"><span></span><div class="eixo-escala" id="eixo"></div><span></span><span></span><span></span></div>
+    <div id="tabela-pontos" hidden></div>
+    <div class="total-linha" id="totais"></div>
+    <div class="detalhe" id="detalhe" aria-live="polite"></div>
+  </section>
+
+  <section class="painel" aria-labelledby="t-raio" id="s-raio">
+    <h2 id="t-raio">Raio-X dos 16 postos</h2>
+    <p class="desc">Cada posto em cada local e em cada modelo, no sistema. Quanto mais perto do maior número da coluna, mais forte a cor. Clique no nome para abrir o posto.</p>
+    <ul class="legenda">
+      <li><span class="amostra am-hoje"></span>Entre os maiores da coluna</li>
+      <li><span class="amostra am-parcial"></span>Menor</li>
+      <li><span class="amostra am-fora"></span>Zerado</li>
+    </ul>
+    <div class="raio" id="raio"></div>
+  </section>
+
+  <div class="dupla matriz-larga">
+    <section class="painel" aria-labelledby="t-matriz" id="s-mapa">
+      <h2 id="t-matriz">Modelos por posto</h2>
+      <p class="desc">Cada célula é um modelo no posto: a parte cheia da barra é o central, a listrada é a pista. O ponto vermelho marca modelo que não tem nenhum na pista. Clique numa célula para abrir o posto.</p>
+      <div class="matriz" id="matriz"></div>
+    </section>
+    <section class="painel" aria-labelledby="t-resp" id="s-resp">
+      <h2 id="t-resp">Quanto de cada modelo</h2>
+      <p class="desc">O estoque da rede por modelo: cheio no central, listrado na pista, claro na troca de óleo. Clique num modelo para destacá-lo nos postos.</p>
+      <div id="responsaveis"></div>
+      <p class="nota" id="modelos-nota"></p>
+    </section>
+  </div>
+
+  <section class="painel" aria-labelledby="t-acoes" id="acoes">
+    <div class="cab">
+      <div>
+        <h2 id="t-acoes">Conferência física por posto</h2>
+        <p class="desc">O Petros mostra o que está no sistema. Marque o posto quando a contagem física bater com ele. A marcação atualiza os visores e os gráficos; abaixo da lista aparece onde ela fica salva.</p>
+      </div>
+    </div>
+    <div class="filtros">
+      <label class="filtro">Posto<select id="f-posto"></select></label>
+      <div class="filtro"><span id="rot-sit">Situação</span><div class="chips" id="f-sit" role="group" aria-labelledby="rot-sit"></div></div>
+      <div class="filtro"><span id="rot-status">Conferência</span><div class="chips" id="f-status" role="group" aria-labelledby="rot-status"></div></div>
+      <button class="botao" id="limpar">Limpar filtros</button>
+    </div>
+    <p class="contagem" id="contagem" aria-live="polite"></p>
+    <ul class="lista" id="lista"></ul>
+    <div class="rodape-lista">
+      <button class="botao primario" id="copiar">Copiar resumo</button>
+      <button class="botao" id="desmarcar">Desmarcar tudo</button>
+      <span class="nota" id="copiar-nota" style="margin:0">Texto pronto para colar no WhatsApp ou na planilha, um posto por linha.</span>
+    </div>
+    <p class="estado-salvo" id="estado-salvo" role="status" aria-live="polite"></p>
+  </section>
+
+  <div class="dupla">
+    <section class="painel" aria-labelledby="t-lub" id="s-lub">
+      <h2 id="t-lub">Na pista, por modelo</h2>
+      <p class="desc" id="lub-desc"></p>
+      <ul class="legenda" id="lub-legenda"></ul>
+      <div class="lub-cab" aria-hidden="true"><span>Posto</span><span></span><span>Pista</span><span>Central</span></div>
+      <div id="lub"></div>
+    </section>
+    <section class="painel" aria-labelledby="t-sb" id="s-sb">
+      <h2 id="t-sb">Quanto está à vista</h2>
+      <p class="desc" id="sb-desc"></p>
+      <div class="sb-cab" aria-hidden="true"><span>Posto</span><span>Parte do estoque na pista</span><span>Na pista</span><span>Qtd.</span></div>
+      <div id="sbox"></div>
+    </section>
+  </div>
+
+  <section class="painel" aria-labelledby="t-fora" id="s-fora">
+    <h2 id="t-fora">O que pede atenção</h2>
+    <p class="desc" id="fora-desc"></p>
+    <ul class="fora-lista" id="fora"></ul>
+  </section>
+
+  <footer>
+    <p>Estoque: Petros, relatório RSR Conferência de Estoque Ordenado por Item, categoria 010 Carrinhos Shell, tirado posto a posto em 18/12/2026 entre 10h06 e 10h12. É a quantidade atual no sistema, não contagem física. A divisão de cada modelo entre central, pista e troca de óleo vem dos prints de cada aba da planilha; os totais batem com a aba Resumo.</p>
+    <p>Preço de venda: R$ 249,99 por carrinho, o mesmo nos quatro modelos e nos 16 postos; o valor do estoque é a quantidade vezes esse preço. A média por posto divide os 4.149 carrinhos pelos 16 postos; Posto 29 (Rodotruck) e Conveniência Posto 29 entram com zero, porque o relatório deles saiu vazio.</p>
+    <p>Pista baixa: menos de 5% do estoque do posto na pista, ou algum modelo sem nenhuma unidade na pista. Paraíso Du Figueiredo é a empresa do Du Figueiredo 2 no Petros; no São Bernardo, o estoque central aparece como ESTOQUE CENTRA POSTO. As sugestões são leitura dos números, não fazem parte da planilha.</p>
+  </footer>
+  </main>
+
+</div>
+</div>
+
+<div id="dica" role="tooltip"></div>
+<div id="aviso" role="status" aria-live="polite"></div>
+<div id="print-modal" class="quem-marca" role="dialog" aria-modal="true" aria-labelledby="print-titulo" hidden>
+  <div class="quem-caixa">
+    <div class="cab"><h3 id="print-titulo">Print do Petros</h3><button class="botao" id="print-fechar">Fechar</button></div>
+    <p class="desc" id="print-desc"></p>
+    <div class="print-img"><img id="print-img" alt=""></div>
+  </div>
+</div>
+
+<!-- GSAP (todos os plugins são gratuitos desde a 3.13) -->
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollSmoother.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/SplitText.min.js"></script>
+
+<script>
+/* =====================================================================
+   A. DADOS E DASHBOARD (funciona sozinho, mesmo sem GSAP ou Three.js)
+   ===================================================================== */
+(() => {
+"use strict";
+
+/* Estado compartilhado com a cena 3D: o GSAP anima estes números e o Three.js lê a cada quadro.
+   hoje = estoque central, plano = pista, fora = troca de óleo, p650 = faixa da média */
+window.CENA = { hoje: 0, plano: 0, fora: 0, p650: 0, foco: 0, orbita: 0, altura: 0, ambiente: 0, rotulos: 0 };
+
+const LEITURA = "18/12/2026";
+const PRECO = 249.99;
+const LIMIAR_PISTA = .05; /* abaixo de 5% do estoque na pista = pista baixa */
+
+const MODELOS = [
+  { k: "m488", nome: "488 Challenge",   curto: "488",  cor: "var(--m488)" },
+  { k: "f80",  nome: "F80",             curto: "F80",  cor: "var(--f80)" },
+  { k: "sf25", nome: "SF25",            curto: "SF25", cor: "var(--sf25)" },
+  { k: "sf90", nome: "SF90XX Stradale", curto: "SF90", cor: "var(--sf90)" }
+];
+
+/* Os 16 postos, na ordem da aba Resumo. c = estoque central, p = pista, t = troca de óleo,
+   cada um na ordem dos MODELOS (488 Challenge, F80, SF25, SF90XX Stradale), lidos dos prints do Petros. */
+const POSTOS = [
+  { id: "004", nome: "Alvorada de Primavera", curto: "Primavera", petros: "SÃO ROQUE - ALVORADA DE PRIMAVERA", aba: "004 Alvorada de Primavera", linha: 4, hora: "10h08",
+    c: [54, 62, 111, 62], p: [7, 5, 10, 4] },
+  { id: "006", nome: "Brasileirão", curto: "Brasileirão", petros: "SÃO ROQUE - BRASILEIRÃO", aba: "006 Brasileirão", linha: 5, hora: "10h08",
+    c: [23, 24, 43, 23], p: [2, 1, 1, 2] },
+  { id: "046", nome: "Caminhoneiro", curto: "Caminhon.", petros: "POSTO CAMINHONEIRO", aba: "046 Caminhoneiro", linha: 6, hora: "10h12",
+    c: [20, 20, 40, 20], p: [5, 5, 5, 5] },
+  { id: "008", nome: "Cascavel", curto: "Cascavel", petros: "SÃO ROQUE - CASCAVEL", aba: "008 Cascavel", linha: 7, hora: "10h08",
+    c: [20, 20, 36, 20], p: [3, 4, 8, 3] },
+  { id: "009", nome: "Cerradão", curto: "Cerradão", petros: "SÃO ROQUE - CERRADÃO", aba: "009 Cerradão", linha: 8, hora: "10h09",
+    c: [0, 0, 0, 0], p: [19, 22, 36, 17] },
+  { id: "035", nome: "Comodoro", curto: "Comodoro", petros: "RODOTRUCK - COMODORO", aba: "035 Comodoro", linha: 9, hora: "10h11",
+    c: [20, 21, 40, 22], p: [3, 3, 3, 3] },
+  { id: "050", nome: "Conveniência Posto 29", curto: "Conv. 29", petros: "CONVENIÊNCIA - POSTO 29", aba: "050 Conveniência Posto 29", linha: 10, hora: "10h12",
+    c: [0, 0, 0, 0], p: [0, 0, 0, 0] },
+  { id: "013", nome: "Du Figueiredo 1", curto: "Du Fig. 1", petros: "SÃO ROQUE - DU FIGUEIREDO I", aba: "013 Du Figueiredo I", linha: 11, hora: "10h09",
+    c: [25, 25, 45, 25], p: [0, 0, 0, 0] },
+  { id: "014", nome: "Esplanada", curto: "Esplanada", petros: "SÃO ROQUE - ESPLANADA", aba: "014 Esplanada", linha: 12, hora: "10h09",
+    c: [145, 145, 261, 145], p: [2, 3, 4, 5] },
+  { id: "019", nome: "Du Figueiredo 2", curto: "Du Fig. 2", petros: "SÃO ROQUE - PARAÍSO DU FIGUEIREDO", aba: "019 Paraíso Du Figueiredo", linha: 13, hora: "10h10",
+    obs: "Paraíso Du Figueiredo é a empresa do Du Figueiredo 2 no Petros.",
+    c: [19, 19, 37, 19], p: [4, 4, 2, 4] },
+  { id: "020", nome: "Pedra Preta", curto: "P. Preta", petros: "SÃO ROQUE - PEDRA PRETA", aba: "020 Pedra Preta", linha: 14, hora: "10h10",
+    c: [25, 25, 45, 25], p: [0, 0, 0, 0] },
+  { id: "039", nome: "Posto 29 (Rodotruck)", curto: "Posto 29", petros: "RODOTRUCK - POSTO 29", aba: "039 Posto 29 Rodotruck", linha: 15, hora: "10h11",
+    c: [0, 0, 0, 0], p: [0, 0, 0, 0] },
+  { id: "023", nome: "Rota 020", curto: "Rota 020", petros: "SÃO ROQUE - ROTA 020", aba: "023 Rota 020", linha: 16, hora: "10h10",
+    c: [47, 48, 87, 47], p: [1, 1, 1, 1] },
+  { id: "028", nome: "SOF Norte", curto: "SOF Norte", petros: "SÃO ROQUE - SOF NORTE", aba: "028 SOF Norte", linha: 17, hora: "10h11",
+    c: [118, 92, 227, 108], p: [39, 32, 18, 40], t: [5, 4, 6, 4] },
+  { id: "024", nome: "São Bernardo", curto: "S. Bern.", petros: "SÃO ROQUE - SÃO BERNARDO", aba: "024 São Bernardo", linha: 18, hora: "10h06",
+    obs: "No Petros, o estoque central deste posto se chama ESTOQUE CENTRA POSTO.",
+    c: [216, 216, 384, 216], p: [7, 6, 19, 6] },
+  { id: "025", nome: "São Paulo", curto: "São Paulo", petros: "SÃO ROQUE - SÃO PAULO", aba: "025 São Paulo", linha: 19, hora: "10h11",
+    c: [43, 47, 83, 44], p: [1, 0, 0, 0] }
+];
+
+/* ---------- Formatação ---------- */
+const nf0 = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
+const nf1 = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const nf2 = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const n = v => nf0.format(v);
+const pct = v => nf1.format(v * 100) + "%";
+const brl = v => "R$ " + nf2.format(v);
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[ch]));
+const listaNomes = arr => arr.length < 2 ? arr.join("") : arr.slice(0, -1).join(", ") + " e " + arr[arr.length - 1];
+const soma = a => a.reduce((s, v) => s + v, 0);
+const rolarPara = sel => (window.PES_ROLAR || (s => document.querySelector(s).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })))(sel);
+
+/* ---------- Contas por posto ---------- */
+POSTOS.forEach(p => {
+  p.t = p.t || [0, 0, 0, 0];
+  p.central = soma(p.c); p.pista = soma(p.p); p.troca = soma(p.t);
+  p.total = p.central + p.pista + p.troca;
+  p.mod = MODELOS.map((m, i) => p.c[i] + p.p[i] + p.t[i]);
+  p.share = p.total ? p.pista / p.total : 0;
+  p.faltaPista = p.total ? MODELOS.map((m, i) => i).filter(i => !p.p[i]) : [];
+});
+/* do maior para o menor estoque (empates ficam na ordem da planilha) */
+POSTOS.sort((a, b) => b.total - a.total);
+
+const TOT = {
+  central: soma(POSTOS.map(p => p.central)), pista: soma(POSTOS.map(p => p.pista)), troca: soma(POSTOS.map(p => p.troca)),
+  mod: MODELOS.map((m, i) => soma(POSTOS.map(p => p.mod[i]))),
+  modC: MODELOS.map((m, i) => soma(POSTOS.map(p => p.c[i]))),
+  modP: MODELOS.map((m, i) => soma(POSTOS.map(p => p.p[i]))),
+  modT: MODELOS.map((m, i) => soma(POSTOS.map(p => p.t[i])))
+};
+TOT.total = TOT.central + TOT.pista + TOT.troca;
+TOT.share = TOT.pista / TOT.total;
+const MEDIA = TOT.total / POSTOS.length;
+const ESC = Math.ceil(Math.max(...POSTOS.map(p => p.total)) / 100) * 100;   /* topo da escala das barras e das colunas 3D */
+const VALOR = TOT.total * PRECO;
+const COM_ESTOQUE = POSTOS.filter(p => p.total);
+const nomePosto = id => POSTOS.find(p => p.id === id).nome;
+const unicoNaPista = p => MODELOS[p.p.findIndex(v => v)].nome;
+
+/* ---------- Situação de cada posto ---------- */
+const SITS = {
+  vazia: { nome: "Pista vazia",  cor: "var(--alerta)",  ordem: 0 },
+  baixa: { nome: "Pista baixa",  cor: "var(--amarelo)", ordem: 2 },
+  semc:  { nome: "Sem central",  cor: "var(--laranja)", ordem: 1 },
+  vazio: { nome: "Sem cadastro", cor: "var(--apagado)", ordem: 3 },
+  ok:    { nome: "Em ordem",     cor: "var(--ok)",      ordem: 4 }
+};
+const ORDEM_SITS = ["vazia", "baixa", "semc", "vazio", "ok"];
+function sugestao(p) {
+  const falta = p.faltaPista.map(i => MODELOS[i].nome);
+  if (p.sit === "vazio") return "O relatório do Petros saiu vazio: nenhum carrinho cadastrado neste posto. Confirmar se ele recebeu carrinhos da promoção ou se a entrada ficou em outra empresa no sistema.";
+  if (p.sit === "vazia") return `Os ${n(p.central)} carrinhos estão no central e nenhum na pista. Levar uma parte para a pista, com os quatro modelos à vista do cliente.`;
+  if (p.sit === "semc") return `Os ${n(p.pista)} carrinhos já estão na pista e não há reserva no central para repor o que for vendido.`;
+  if (p.sit === "baixa") {
+    if (falta.length) return `Na pista só há ${n(p.pista)} ${p.pista === 1 ? "carrinho, um " + unicoNaPista(p) : "carrinhos"}: ${falta.length > 1 ? "faltam" : "falta"} ${listaNomes(falta)} à vista. Há ${n(p.central)} no central para repor.`;
+    return `Só ${n(p.pista)} dos ${n(p.total)} carrinhos estão na pista (${pct(p.share)}). Reforçar a pista com o que está no central.`;
+  }
+  return "";
+}
+POSTOS.forEach(p => {
+  p.sit = !p.total ? "vazio" : !p.pista ? "vazia" : !p.central ? "semc" : (p.share < LIMIAR_PISTA || p.faltaPista.length) ? "baixa" : "ok";
+  p.sug = sugestao(p);
+});
+const porSit = s => POSTOS.filter(p => p.sit === s);
+
+/* ---------- Estado da conferência ---------- */
+const CHAVE = "carrinhos-shell-conferencia-v1";
+/* ---------- Onde as marcações ficam ----------
+   Publicada no claude.ai: no banco compartilhado (db). Todos que abrem o link veem as mesmas marcações, ao vivo.
+   Aberta como arquivo: no próprio navegador (localStorage), no mesmo computador. */
+let feitasLocal = {};
+try { feitasLocal = JSON.parse(localStorage.getItem(CHAVE)) || {}; } catch (e) { feitasLocal = {}; }
+const podeSalvar = (() => { try { localStorage.setItem(CHAVE + "-teste", "1"); localStorage.removeItem(CHAVE + "-teste"); return true; } catch (e) { return false; } })();
+const hospedada = !!(window.claude && typeof window.claude.use === "function");
+let modo = hospedada ? "carregando" : "local";   /* local | carregando | nuvem | leitura | erro */
+let feitas = hospedada ? {} : feitasLocal;        /* id do posto -> data curta da conferência */
+const quem = {};                                  /* id do posto -> id de quem marcou (só no banco) */
+let salvoEm = null;
+if (!hospedada) { try { salvoEm = localStorage.getItem(CHAVE + "-em"); } catch (e) {} }
+const compartilhado = () => modo === "nuvem";
+let db = null, usuario = null, meuId = "", podeEscrever = true;
+const dataCurta = d => d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+const quandoTexto = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", " às"); };
+const MSG_LEITURA = "Você pode ver as conferências da equipe, mas não marcar. Peça ao dono da página acesso para editar.";
+const NP = POSTOS.length;
+
+function salvarLocal() {
+  try { localStorage.setItem(CHAVE, JSON.stringify(feitas)); salvoEm = new Date().toISOString(); localStorage.setItem(CHAVE + "-em", salvoEm); } catch (e) {}
+  pintarEstadoSalvo();
+}
+
+/* Grava no banco um posto por documento, uma gravação por vez em cada um */
+const filas = {};
+function gravarNuvem(id, feita, antes) {
+  const dados = { posto: id, feita, em: new Date().toISOString(), por: meuId };
+  filas[id] = (filas[id] || Promise.resolve())
+    .then(() => db.doc("conferencias/p" + id).set(dados))
+    .then(() => { salvoEm = dados.em; pintarEstadoSalvo(); })
+    .catch(err => {
+      const cod = String((err && (err.code || err.message)) || "");
+      if (/not_granted|not_writer|permission|denied|forbidden/i.test(cod)) { modo = "leitura"; avisar(MSG_LEITURA); }
+      else avisar("Não consegui salvar a conferência de " + nomePosto(id) + ". Tente de novo.");
+      /* desfaz a mudança na tela; o banco continua sendo a fonte da verdade */
+      if (antes) feitas[id] = antes; else delete feitas[id];
+      pintarTudo(); pintarFeitas(); pintarEstadoSalvo();
+    });
+}
+
+/* Bloqueia marcar enquanto o banco carrega ou para quem só pode ver */
+function bloqueado() {
+  if (modo === "carregando") { avisar("Aguarde: as conferências compartilhadas ainda estão carregando."); return true; }
+  if (modo === "leitura") { avisar(MSG_LEITURA); return true; }
+  return false;
+}
+function alternarPosto(id) {
+  if (bloqueado()) return false;
+  const antes = feitas[id] || null;
+  if (antes) { delete feitas[id]; delete quem[id]; }
+  else { feitas[id] = dataCurta(new Date()); quem[id] = meuId; }
+  if (modo === "nuvem") gravarNuvem(id, !antes, antes);
+  else salvarLocal();
+  return true;
+}
+
+function pintarEstadoSalvo() {
+  const el = document.getElementById("estado-salvo"); if (!el) return;
+  const qtd = Object.keys(feitas).length;
+  const quando = salvoEm ? quandoTexto(salvoEm) : "";
+  const msg = {
+    carregando: ["espera", "Carregando as conferências compartilhadas…"],
+    nuvem: ["", "Conferências compartilhadas: todos que abrem este link veem as mesmas, ao vivo. " +
+      (qtd ? `${qtd} de ${NP} postos conferidos${quando ? "; última mudança em " + quando : ""}.` : "Nenhum posto conferido ainda.")],
+    leitura: ["alerta", MSG_LEITURA],
+    erro: ["alerta", "Não consegui carregar as conferências compartilhadas. O que você marcar agora fica só neste navegador."]
+  }[modo];
+  if (msg) { el.className = "estado-salvo" + (msg[0] ? " " + msg[0] : ""); el.textContent = msg[1]; return; }
+  if (!podeSalvar) {
+    el.className = "estado-salvo alerta";
+    el.textContent = "Do jeito que o arquivo foi aberto, as marcações não ficam salvas e somem ao fechar. Abra o arquivo direto no Chrome, Safari ou Edge (fora da aba anônima) para que fiquem guardadas.";
+    return;
+  }
+  el.className = "estado-salvo";
+  el.textContent = qtd
+    ? `${qtd} ${qtd === 1 ? "posto conferido, salvo" : "postos conferidos, salvos"} neste navegador${quando ? " em " + quando : ""}. Ao voltar neste computador, continuam aqui.`
+    : "As marcações ficam salvas neste navegador: ao fechar e voltar neste computador, continuam aqui.";
+}
+
+/* Nome de quem marcou (o banco guarda só o id; o nome é resolvido na hora) */
+async function preencherNomes() {
+  if (!usuario) return;
+  const spans = [...document.querySelectorAll("[data-por]")];
+  const ids = [...new Set(spans.map(s => s.dataset.por).filter(Boolean))];
+  if (!ids.length) return;
+  try {
+    const ps = (await usuario.profiles(ids)) || {};
+    spans.forEach(s => {
+      if (!s.dataset.por) return;
+      const p = ps[s.dataset.por];
+      s.textContent = " por " + (s.dataset.por === meuId ? "você" : (p && p.name) || "alguém da equipe");
+    });
+  } catch (e) {}
+}
+const filtro = { posto: "", sit: "", status: "todas", modelo: "" };
+let postoSel = POSTOS[0].id;
+const abertas = new Set();
+
+/* ---------- Visor de sete segmentos ---------- */
+const SEG = (() => {
+  const t = 9, g = 1.8, L = 5, R = 51, T = 5, M = 50, B = 95;
+  const h = (cy, x1, x2) => `${x1},${cy} ${x1 + t / 2},${cy - t / 2} ${x2 - t / 2},${cy - t / 2} ${x2},${cy} ${x2 - t / 2},${cy + t / 2} ${x1 + t / 2},${cy + t / 2}`;
+  const v = (cx, y1, y2) => `${cx},${y1} ${cx + t / 2},${y1 + t / 2} ${cx + t / 2},${y2 - t / 2} ${cx},${y2} ${cx - t / 2},${y2 - t / 2} ${cx - t / 2},${y1 + t / 2}`;
+  return { a: h(T, L + g, R - g), b: v(R, T + g, M - g), c: v(R, M + g, B - g), d: h(B, L + g, R - g), e: v(L, M + g, B - g), f: v(L, T + g, M - g), g: h(M, L + g, R - g) };
+})();
+const DIG = { "0": "abcdef", "1": "bc", "2": "abdeg", "3": "abcdg", "4": "bcfg", "5": "acdfg", "6": "acdefg", "7": "abc", "8": "abcdefg", "9": "abcdfg", "-": "g", " ": "" };
+function seg7(str) {
+  let x = 0, out = "";
+  for (const ch of str) {
+    if (ch === "," || ch === ".") { out += `<polygon class="on" points="${x - 3},89 ${x + 6},89 ${x + 6},98 ${x - 3},98"/>`; x += 12; continue; }
+    const on = DIG[ch] !== undefined ? DIG[ch] : "";
+    out += `<g transform="translate(${x},0)">`;
+    for (const s of "abcdefg") out += `<polygon class="${on.includes(s) ? "on" : "off"}" points="${SEG[s]}"/>`;
+    out += "</g>";
+    x += 66;
+  }
+  return `<svg class="seg7" viewBox="-2 -2 ${x + 6} 104" aria-hidden="true"><g transform="translate(13,0) skewX(-7)">${out}</g></svg>`;
+}
+const elFeitas = document.getElementById("v-feitas");
+const elAlerta = document.getElementById("v-alerta");
+const elTotal = document.getElementById("v-total");
+const nFeitas = () => POSTOS.filter(p => feitas[p.id]).length;
+const PISTA_VAZIA = porSit("vazia").length;
+document.getElementById("v-feitas-rot").textContent = "de " + NP;
+document.getElementById("v-alerta-rot").textContent = PISTA_VAZIA === 1 ? "posto" : "postos";
+document.getElementById("v-total-rot").textContent = `No sistema, em ${NP} postos; ${brl(VALOR).replace(/,\d+$/, "")} a preço de venda`;
+document.getElementById("visor-alerta").classList.toggle("alerta", PISTA_VAZIA > 0);
+function textoBomba() {
+  return `${nFeitas()} de ${NP} postos conferidos. ${PISTA_VAZIA} ${PISTA_VAZIA === 1 ? "posto" : "postos"} com pista vazia. ${n(TOT.total)} carrinhos na rede.`;
+}
+function pintarVisores(animar) {
+  const alvoF = nFeitas();
+  document.getElementById("bomba-sr").textContent = textoBomba();
+  const desenhar = k => {
+    elFeitas.innerHTML = seg7(String(Math.round(alvoF * k)).padStart(2, " "));
+    elAlerta.innerHTML = seg7(String(Math.round(PISTA_VAZIA * k)).padStart(2, "0"));
+    elTotal.innerHTML = seg7(n(Math.round(TOT.total * k)).padStart(5, " "));
+  };
+  if (!animar || matchMedia("(prefers-reduced-motion: reduce)").matches) { desenhar(1); return; }
+  /* contagem como o totalizador da bomba */
+  const t0 = performance.now(), dur = 1600;
+  const passo = t => { const p = Math.min((t - t0) / dur, 1); desenhar(1 - Math.pow(1 - p, 3)); if (p < 1) requestAnimationFrame(passo); };
+  requestAnimationFrame(passo);
+}
+function pintarFeitas() {
+  elFeitas.innerHTML = seg7(String(nFeitas()).padStart(2, " "));
+  document.getElementById("bomba-sr").textContent = textoBomba();
+}
+
+/* ---------- Abertura e história ---------- */
+const vazios = porSit("vazio");
+document.getElementById("lead").innerHTML =
+  `<strong>Os ${NP} postos da rede num painel só.</strong> São ${n(TOT.total)} carrinhos no Petros: ${n(TOT.central)} no estoque central, ${n(TOT.pista)} na pista e ${n(TOT.troca)} na troca de óleo, cerca de R$ ${nf2.format(VALOR / 1e6).replace(/0$/, "")} milhão a preço de venda. Só ${pct(TOT.share)} estão na pista, à vista do cliente.`;
+document.getElementById("rolar-txt").textContent = `Role para ver os ${NP} postos em 3D`;
+
+const maiorCentral = POSTOS.reduce((m, p) => p.central > m.central ? p : m, POSTOS[0]);
+const maiorPista = POSTOS.reduce((m, p) => p.pista > m.pista ? p : m, POSTOS[0]);
+const usamTroca = POSTOS.filter(p => p.troca);
+const top3 = POSTOS.slice(0, 3);
+const PASSOS = [
+  [`${NP} postos, ${n(TOT.central)} carrinhos no central`, `Cada coluna é um posto da rede. A parte amarela é o estoque central no Petros. ${maiorCentral.nome} lidera com ${n(maiorCentral.central)}.`],
+  [`Mais ${n(TOT.pista)} na pista`, `As listras sobem com os carrinhos na pista, à vista do cliente: ${pct(TOT.share)} do total. ${maiorPista.nome} é quem mais tem na pista: ${n(maiorPista.pista)}.`],
+  [`${n(TOT.troca)} na troca de óleo`, `O vidro escuro é a troca de óleo${usamTroca.length === 1 ? ", que só o " + usamTroca[0].nome + " usa" : ""}. A faixa vermelha marca ${n(MEDIA)} carrinhos, a média por posto.`],
+  [`${n(TOT.total)} carrinhos, ${brl(VALOR).replace(/,\d+$/, "")}`, `${listaNomes(top3.map(p => p.nome))} guardam ${pct(soma(top3.map(p => p.total)) / TOT.total)} do estoque.` +
+    (vazios.length ? ` ${listaNomes(vazios.map(p => p.nome))} não ${vazios.length > 1 ? "têm" : "tem"} carrinho cadastrado.` : "")]
+];
+document.getElementById("passos").innerHTML = PASSOS.map(([t, x], i) =>
+  `<li class="passo"><span class="passo-n">${i + 1} de 4</span><p class="passo-titulo">${t}</p><p class="passo-texto">${x}</p>${i === 3 ? `<p class="dica-clique">Clique numa coluna para abrir o posto.</p>` : ""}</li>`).join("");
+
+/* ---------- Gráfico de carrinhos por posto ---------- */
+document.getElementById("pontos-desc").textContent = `Cada barra vai de 0 a ${n(ESC)} carrinhos. Clique num posto para ver os quatro modelos, onde cada um está e o print do Petros.`;
+document.getElementById("leg-media").textContent = `${n(MEDIA)}, média por posto`;
+(() => {
+  const partes = [];
+  const vz = porSit("vazia");
+  if (vz.length) {
+    const iguais = vz.length > 1 && vz.every(p => p.central === vz[0].central);
+    partes.push(`${listaNomes(vz.map(p => p.nome))} ${vz.length > 1 ? "têm" : "tem"} ${iguais ? n(vz[0].central) + " carrinhos cada" : listaNomes(vz.map(p => n(p.central))) + " carrinhos"} no central e nenhum na pista.`);
+  }
+  porSit("semc").forEach(p => partes.push(`${p.nome} está com os ${n(p.pista)} na pista e nada no central.`));
+  POSTOS.filter(p => p.sit === "baixa" && p.faltaPista.length).forEach(p =>
+    partes.push(`${p.nome} tem ${n(p.central)} no central e só ${n(p.pista)} na pista${p.pista === 1 ? ", um " + unicoNaPista(p) : ""}.`));
+  if (vazios.length) partes.push(`${listaNomes(vazios.map(p => p.nome))} saíram sem carrinho cadastrado.`);
+  const el = document.getElementById("mudou");
+  if (partes.length) el.innerHTML = `<strong>Pede atenção:</strong> ${partes.join(" ")}`; else el.remove();
+})();
+
+const elLinhas = document.getElementById("pontos-linhas");
+const pc = v => (v / ESC * 100) + "%";
+function pintarPontos() {
+  elLinhas.innerHTML = POSTOS.map(p => {
+    const segs = [];
+    if (p.central) segs.push(`<span class="seg s-hoje" style="left:0;width:${pc(p.central)}" data-dica="${esc(p.nome)}: ${n(p.central)} no estoque central"></span>`);
+    if (p.pista) segs.push(`<span class="seg s-plano" style="left:${pc(p.central)};width:${pc(p.pista)}" data-dica="${esc(p.nome)}: ${n(p.pista)} na pista"></span>`);
+    if (p.troca) segs.push(`<span class="seg s-fora" style="left:${pc(p.central + p.pista)};width:${pc(p.troca)}" data-dica="${esc(p.nome)}: ${n(p.troca)} na troca de óleo"></span>`);
+    const sel = postoSel === p.id;
+    return `<button class="pl-row${sel ? " is-sel" : ""}" data-posto="${p.id}" aria-pressed="${sel}"
+      aria-label="${esc(p.nome)}: ${p.total} carrinhos, ${p.central} no central, ${p.pista} na pista${p.troca ? ", " + p.troca + " na troca de óleo" : ""}">
+      <span class="pl-nome">${esc(p.nome)}<small>Cód. ${p.id}</small></span>
+      <span class="pista"><span class="barra">${segs.join("")}</span><span class="l650" style="left:${pc(MEDIA)}"></span></span>
+      <span class="pl-num pl-c">${n(p.central)}</span>
+      <span class="pl-num pl-p${p.total && !p.pista ? " zero" : ""}">${n(p.pista)}</span>
+      <span class="pl-num forte">${n(p.total)}</span>
+    </button>`;
+  }).join("");
+}
+elLinhas.addEventListener("click", e => {
+  const b = e.target.closest(".pl-row"); if (!b) return;
+  abrirPosto(b.dataset.posto);
+});
+document.getElementById("eixo").innerHTML =
+  [...new Set([0, Math.round(MEDIA), 500, 750, 1000, ESC])].filter(v => v <= ESC).sort((a, b) => a - b)
+    .map(v => `<span class="${v === Math.round(MEDIA) ? "m650" : ""}" style="left:${v / ESC * 100}%">${n(v)}</span>`).join("");
+document.getElementById("totais").innerHTML = `
+  <div><div class="cifra" data-valor="${TOT.total}">${n(TOT.total)}</div><div class="cifra-rot">carrinhos no sistema nos ${NP} postos, ${brl(VALOR)} a preço de venda</div></div>
+  <div><div class="cifra" data-valor="${TOT.central}">${n(TOT.central)}</div><div class="cifra-rot">no estoque central, ${pct(TOT.central / TOT.total)} do total</div></div>
+  <div><div class="cifra" data-valor="${TOT.pista}">${n(TOT.pista)}</div><div class="cifra-rot">na pista, ${pct(TOT.share)} do total; mais ${n(TOT.troca)} na troca de óleo</div></div>`;
+
+const btnTabela = document.getElementById("btn-tabela");
+const elTabela = document.getElementById("tabela-pontos");
+elTabela.innerHTML = `<table><caption class="sr">Carrinhos por posto</caption><thead><tr><th scope="col">Posto</th><th scope="col">Central</th><th scope="col">Pista</th><th scope="col">Troca de óleo</th>${MODELOS.map(m => `<th scope="col">${m.nome}</th>`).join("")}<th scope="col">Total</th></tr></thead><tbody>${
+  POSTOS.map(p => `<tr><td>${esc(p.nome)}</td><td>${n(p.central)}</td><td>${n(p.pista)}</td><td>${n(p.troca)}</td>${p.mod.map(v => `<td>${n(v)}</td>`).join("")}<td>${n(p.total)}</td></tr>`).join("")
+}<tr><td><b>Total</b></td><td><b>${n(TOT.central)}</b></td><td><b>${n(TOT.pista)}</b></td><td><b>${n(TOT.troca)}</b></td>${TOT.mod.map(v => `<td><b>${n(v)}</b></td>`).join("")}<td><b>${n(TOT.total)}</b></td></tr></tbody></table>`;
+elTabela.style.overflowX = "auto";
+btnTabela.addEventListener("click", () => {
+  const abrir = elTabela.hidden;
+  elTabela.hidden = !abrir;
+  btnTabela.setAttribute("aria-expanded", abrir);
+  btnTabela.textContent = abrir ? "Esconder tabela" : "Ver em tabela";
+  if (window.ScrollTrigger) ScrollTrigger.refresh();
+});
+
+/* ---------- Print do Petros ---------- */
+const printMini = p => `<button class="print-mini" data-print="${p.id}" aria-label="Abrir o print do Petros de ${esc(p.nome)}"><img src="prints/${p.id}.png" alt="" loading="lazy"><span>Abrir o print do Petros (${p.hora})</span></button>`;
+const modal = document.getElementById("print-modal");
+let antesDoModal = null;
+function abrirPrint(id) {
+  const p = POSTOS.find(x => x.id === id); if (!p) return;
+  antesDoModal = document.activeElement;
+  document.getElementById("print-titulo").textContent = `${p.nome}: print do Petros`;
+  document.getElementById("print-desc").textContent = `Aba ${p.aba} da planilha. Empresa ${p.petros}, relatório tirado em ${LEITURA} às ${p.hora}.${p.total ? "" : " O relatório saiu vazio."}`;
+  const img = document.getElementById("print-img");
+  img.src = `prints/${p.id}.png`; img.alt = `Relatório de estoque de carrinhos de ${p.nome} no Petros`;
+  modal.hidden = false;
+  document.getElementById("print-fechar").focus();
+}
+function fecharPrint() { modal.hidden = true; if (antesDoModal && antesDoModal.focus) antesDoModal.focus({ preventScroll: true }); }
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-print]"); if (b) { abrirPrint(b.dataset.print); return; }
+  if (e.target === modal) fecharPrint();
+});
+document.getElementById("print-fechar").addEventListener("click", fecharPrint);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !modal.hidden) fecharPrint(); });
+
+/* ---------- Detalhe do posto ---------- */
+const elDet = document.getElementById("detalhe");
+function pintarDetalhe() {
+  const p = POSTOS.find(x => x.id === postoSel);
+  const s = SITS[p.sit];
+  const escala = Math.max(1, p.central, p.pista, p.troca, ...p.mod);
+  let esquerda;
+  if (!p.total) {
+    esquerda = `<h3>${esc(p.nome)}: nenhum carrinho</h3>
+      <p class="desc" style="margin-bottom:14px">O relatório do Petros saiu vazio, sem carrinhos cadastrados no estoque deste posto. Ele entra com zero na média da rede.</p>`;
+  } else {
+    const linhaModelo = (m, i) => {
+      const v = p.mod[i];
+      if (!v) return "";
+      const partes = [];
+      if (p.c[i]) partes.push(`<span class="s-hoje" style="width:${p.c[i] / v * 100}%"></span>`);
+      if (p.p[i]) partes.push(`<span class="s-plano" style="width:${p.p[i] / v * 100}%"></span>`);
+      if (p.t[i]) partes.push(`<span class="s-fora" style="width:${p.t[i] / v * 100}%"></span>`);
+      const det = [p.c[i] ? n(p.c[i]) + " central" : "", p.p[i] ? n(p.p[i]) + " pista" : "nenhum na pista", p.t[i] ? n(p.t[i]) + " troca" : ""].filter(Boolean).join(", ");
+      const dica = `${m.nome}: ${n(v)} carrinhos (${det})`;
+      return `<div class="comp" data-dica="${esc(dica)}" tabindex="0" aria-label="${esc(dica)}">
+        <span><span class="comp-nome"><span class="bolinha" style="background:${m.cor}"></span>${m.nome}</span><small>${det}</small></span>
+        <span class="comp-pista"><span class="comp-trilho" style="width:${v / escala * 100}%">${partes.join("")}</span></span>
+        <span class="comp-val"><b>${n(v)}</b> ${pct(v / p.total)}</span>
+      </div>`;
+    };
+    const linhaLocal = (nome, arr, tot) => {
+      if (!tot) return "";
+      const partes = MODELOS.map((m, i) => arr[i] ? `<span style="width:${arr[i] / tot * 100}%;background:${m.cor}"></span>` : "").join("");
+      const dica = `${nome}: ${n(tot)} carrinhos (${MODELOS.map((m, i) => m.curto + " " + n(arr[i])).join(", ")})`;
+      return `<div class="comp" data-dica="${esc(dica)}" tabindex="0" aria-label="${esc(dica)}">
+        <span>${nome}<small>${MODELOS.map((m, i) => m.curto + " " + n(arr[i])).join(" · ")}</small></span>
+        <span class="comp-pista"><span class="comp-trilho" style="width:${tot / escala * 100}%">${partes}</span></span>
+        <span class="comp-val"><b>${n(tot)}</b> ${pct(tot / p.total)}</span>
+      </div>`;
+    };
+    const relMedia = p.total >= MEDIA ? `${nf1.format(p.total / MEDIA)} vezes a média de ${n(MEDIA)} por posto` : `abaixo da média de ${n(MEDIA)} por posto`;
+    esquerda = `<h3>${esc(p.nome)}: ${n(p.total)} carrinhos</h3>
+      <p class="desc" style="margin-bottom:14px">${n(p.central)} no central e ${n(p.pista)} na pista${p.troca ? ", mais " + n(p.troca) + " na troca de óleo" : ""}: ${pct(p.share)} à vista do cliente, contra ${pct(TOT.share)} na rede. São ${relMedia}. As barras usam a escala do maior número do posto.</p>
+      <div class="pilar-rot">Por modelo</div>${MODELOS.map(linhaModelo).join("")}
+      <div class="pilar-rot">Por local</div>${linhaLocal("Estoque central", p.c, p.central)}${linhaLocal("Pista", p.p, p.pista)}${linhaLocal("Troca de óleo", p.t, p.troca)}`;
+  }
+  const conf = feitas[p.id]
+    ? `Conferida${feitas[p.id] !== "sem data" ? " em " + esc(feitas[p.id]) : ""}<span data-por="${esc(quem[p.id] || "")}"></span>`
+    : "Pendente: marque na lista de conferência";
+  elDet.innerHTML = `
+    <div>${esquerda}</div>
+    <div>
+      <ul class="fatos">
+        <li><span>No Petros</span><span>${esc(p.petros)}, código ${p.id}${p.obs ? `. ${esc(p.obs)}` : ""}</span></li>
+        <li><span>Na planilha</span><span>Aba ${esc(p.aba)}, linha ${p.linha} do Resumo</span></li>
+        <li><span>Situação</span><span style="display:flex;align-items:center;gap:8px"><span class="bolinha" style="background:${s.cor}"></span>${s.nome}</span></li>
+        <li><span>Valor</span><span>${p.total ? brl(p.total * PRECO) + ", a " + brl(PRECO) + " cada" : "Nada a valorizar"}</span></li>
+        <li><span>Conferência</span><span>${conf}</span></li>
+      </ul>
+      ${printMini(p)}
+      ${p.sug ? `<p class="sugestao"><strong>Sugestão:</strong> ${esc(p.sug)}</p>` : ""}
+    </div>`;
+  preencherNomes();
+}
+const avisarDetalhe = () => window.dispatchEvent(new CustomEvent("pes:detalhe"));
+
+/* ---------- Raio-X: cada posto em cada local e modelo ---------- */
+const elRaio = document.getElementById("raio");
+const COLS = [
+  { nome: "Central", curto: "Central", v: p => p.central, tot: TOT.central },
+  { nome: "Pista", curto: "Pista", v: p => p.pista, tot: TOT.pista },
+  { nome: "Troca de óleo", curto: "Troca", v: p => p.troca, tot: TOT.troca },
+  ...MODELOS.map((m, i) => ({ nome: m.nome, curto: m.curto, v: p => p.mod[i], tot: TOT.mod[i], sep: i === 0 }))
+];
+COLS.forEach(c => { c.max = Math.max(1, ...POSTOS.map(c.v)); });
+function pintarRaio() {
+  const cab = `<div class="rx-cab"></div>` + COLS.map(c => `<div class="rx-cab${c.sep ? " rx-sep" : ""}" title="${c.nome}"><span class="longo">${c.nome}</span><span class="curto" aria-hidden="true">${c.curto}</span><small>${n(c.tot)}</small></div>`).join("") + `<div class="rx-cab rx-tot">Total</div>`;
+  const linhas = POSTOS.map(p => `<button class="rx-posto${postoSel === p.id ? " is-sel" : ""}" data-posto="${p.id}" aria-label="Abrir ${esc(p.nome)}"><span class="longo">${esc(p.nome)}</span><span class="curto" aria-hidden="true">${esc(p.curto)}</span></button>` +
+    COLS.map(c => {
+      const v = c.v(p), r = v / c.max;
+      const cls = !v ? "fora" : r >= .6 ? "cheio" : "parcial";
+      const estilo = cls === "parcial" ? ` style="background:rgba(251,206,7,${(.14 + r * .55).toFixed(2)})"` : "";
+      return `<div class="rx ${cls}"${estilo} data-dica="${esc(p.nome)}, ${c.nome}: ${n(v)} ${v === 1 ? "carrinho" : "carrinhos"}">${n(v)}</div>`;
+    }).join("") + `<div class="rx-tot"><b>${n(p.total)}</b></div>`).join("");
+  const pe = `<div class="rx-pe">Rede</div>` + COLS.map(c => `<div class="rx-pe">${n(c.tot)}</div>`).join("") + `<div class="rx-pe rx-tot">${n(TOT.total)}</div>`;
+  elRaio.innerHTML = cab + linhas + pe;
+}
+function abrirPosto(id) { postoSel = id; pintarPontos(); pintarRaio(); pintarDetalhe(); avisarDetalhe(); }
+elRaio.addEventListener("click", e => {
+  const b = e.target.closest(".rx-posto"); if (!b) return;
+  abrirPosto(b.dataset.posto); rolarPara("#detalhe");
+});
+
+/* ---------- Matriz posto x modelo ---------- */
+const elMatriz = document.getElementById("matriz");
+const MAXMOD = MODELOS.map((m, i) => Math.max(1, ...POSTOS.map(p => p.mod[i])));
+function pintarMatriz() {
+  let h = `<div class="mz-cab"></div>` + MODELOS.map(m => `<div class="mz-cab" title="${m.nome}"><span class="bolinha" style="background:${m.cor}"></span><span class="longo">${m.nome}</span><span class="curto" aria-hidden="true">${m.curto}</span></div>`).join("");
+  POSTOS.forEach(p => {
+    h += `<div class="mz-posto">${esc(p.nome)}</div>`;
+    MODELOS.forEach((m, i) => {
+      const v = p.mod[i];
+      if (!v) { h += `<div class="mz-cel mz-vazio" aria-hidden="true"></div>`; return; }
+      const falta = !p.p[i];
+      const ativo = filtro.modelo === m.k;
+      const dica = `${p.nome}, ${m.nome}: ${n(p.c[i])} no central, ${n(p.p[i])} na pista${p.t[i] ? ", " + n(p.t[i]) + " na troca de óleo" : ""}`;
+      h += `<button class="mz-cel${ativo ? " ativo" : ""}" data-posto="${p.id}" style="color:${m.cor}" aria-label="${esc(dica)}" data-dica="${esc(dica)}">
+        <span class="mz-num">${n(v)}${falta ? `<i class="mz-falta" title="Nenhum na pista"></i>` : ""}</span>
+        <span class="mz-bar"><span class="mz-c" style="width:${p.c[i] / MAXMOD[i] * 100}%"></span><span class="mz-p" style="width:${(p.p[i] + p.t[i]) / MAXMOD[i] * 100}%"></span></span></button>`;
+    });
+  });
+  elMatriz.innerHTML = h;
+}
+elMatriz.addEventListener("click", e => {
+  const b = e.target.closest("button.mz-cel"); if (!b) return;
+  abrirPosto(b.dataset.posto); rolarPara("#detalhe");
+});
+
+/* ---------- Por modelo ---------- */
+const elResp = document.getElementById("responsaveis");
+function pintarModelos() {
+  const maxT = Math.max(...TOT.mod);
+  elResp.innerHTML = MODELOS.map((m, i) => {
+    const t = TOT.mod[i];
+    const seg = (v, cls, rot) => v ? `<span class="${cls}" style="flex:${v} 0 0" data-dica="${m.nome}: ${n(v)} ${rot}"></span>` : "";
+    return `<button class="resp${filtro.modelo === m.k ? " ativo" : ""}" data-modelo="${m.k}" aria-pressed="${filtro.modelo === m.k}"
+      aria-label="${m.nome}: ${t} carrinhos, ${TOT.modC[i]} no central, ${TOT.modP[i]} na pista">
+      <span class="resp-nome">${m.nome}</span>
+      <span class="resp-trilho"><span class="resp-barra" style="color:${m.cor};width:${t / maxT * 100}%">${seg(TOT.modC[i], "feito", "no estoque central")}${seg(TOT.modP[i], "listra", "na pista")}${seg(TOT.modT[i], "", "na troca de óleo")}</span></span>
+      <span class="resp-n">${n(t)}<small>${pct(t / TOT.total)}</small></span>
+    </button>`;
+  }).join("");
+}
+elResp.addEventListener("click", e => {
+  const b = e.target.closest(".resp"); if (!b) return;
+  filtro.modelo = filtro.modelo === b.dataset.modelo ? "" : b.dataset.modelo;
+  pintarModelos(); pintarMatriz();
+  if (filtro.modelo) avisar(`${MODELOS.find(m => m.k === filtro.modelo).nome} destacado em Modelos por posto.`);
+});
+(() => {
+  const iMaior = TOT.mod.indexOf(Math.max(...TOT.mod));
+  const outros = TOT.mod.filter((v, i) => i !== iMaior);
+  document.getElementById("modelos-nota").textContent =
+    `${MODELOS[iMaior].nome} é o modelo com mais unidades: ${pct(TOT.mod[iMaior] / TOT.total)} do estoque, ${nf1.format(TOT.mod[iMaior] / (soma(outros) / outros.length))} vezes a média dos outros três. Na pista: ${listaNomes(MODELOS.map((m, i) => m.nome + " " + n(TOT.modP[i])))}.`;
+})();
+
+/* ---------- Filtros ---------- */
+const fPosto = document.getElementById("f-posto");
+const fSit = document.getElementById("f-sit");
+const fStatus = document.getElementById("f-status");
+fPosto.innerHTML = `<option value="">Todos</option>` + [...POSTOS].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).map(p => `<option value="${p.id}">${esc(p.nome)}</option>`).join("");
+fSit.innerHTML = ORDEM_SITS.filter(s => porSit(s).length).map(s => `<button class="chip" data-sit="${s}" aria-pressed="false"><span class="bolinha" style="background:${SITS[s].cor}"></span>${SITS[s].nome}</button>`).join("");
+fStatus.innerHTML = [["todas", "Todos"], ["pendentes", "Pendentes"], ["feitas", "Conferidos"]].map(([v, t]) => `<button class="chip" data-status="${v}" aria-pressed="false">${t}</button>`).join("");
+function sincronizarFiltros() {
+  fPosto.value = filtro.posto;
+  fSit.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", c.dataset.sit === filtro.sit));
+  fStatus.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", c.dataset.status === filtro.status));
+}
+fPosto.addEventListener("change", () => { filtro.posto = fPosto.value; pintarLista(); });
+fSit.addEventListener("click", e => { const c = e.target.closest(".chip"); if (!c) return; filtro.sit = filtro.sit === c.dataset.sit ? "" : c.dataset.sit; sincronizarFiltros(); pintarLista(); });
+fStatus.addEventListener("click", e => { const c = e.target.closest(".chip"); if (!c) return; filtro.status = c.dataset.status; sincronizarFiltros(); pintarLista(); });
+document.getElementById("limpar").addEventListener("click", () => { Object.assign(filtro, { posto: "", sit: "", status: "todas" }); sincronizarFiltros(); pintarLista(); });
+
+/* ---------- Lista de conferência ---------- */
+const elLista = document.getElementById("lista");
+const ICON_OK = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" stroke="#0E1C2E" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const ICON_SETA = `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 5l4.5 4.5L11.5 5" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>`;
+const NA_PLANILHA = [...POSTOS].sort((a, b) => a.linha - b.linha);
+function tabelaModelos(p) {
+  if (!p.total) return `<p>Nenhum carrinho cadastrado no relatório.</p>`;
+  const tr = p.troca > 0;
+  return `<table><thead><tr><th scope="col">Modelo</th><th scope="col">Central</th><th scope="col">Pista</th>${tr ? `<th scope="col">Troca</th>` : ""}<th scope="col">Total</th></tr></thead><tbody>${
+    MODELOS.map((m, i) => `<tr><td>${m.nome}</td><td>${n(p.c[i])}</td><td${p.p[i] ? "" : ' style="color:#FF8A8D"'}>${n(p.p[i])}</td>${tr ? `<td>${n(p.t[i])}</td>` : ""}<td>${n(p.mod[i])}</td></tr>`).join("")
+  }<tr><td><b>Total</b></td><td><b>${n(p.central)}</b></td><td><b>${n(p.pista)}</b></td>${tr ? `<td><b>${n(p.troca)}</b></td>` : ""}<td><b>${n(p.total)}</b></td></tr></tbody></table>`;
+}
+function passa(p) {
+  if (filtro.posto && p.id !== filtro.posto) return false;
+  if (filtro.sit && p.sit !== filtro.sit) return false;
+  if (filtro.status === "feitas" && !feitas[p.id]) return false;
+  if (filtro.status === "pendentes" && feitas[p.id]) return false;
+  return true;
+}
+function pintarLista() {
+  const vis = NA_PLANILHA.filter(passa);
+  const partes = [];
+  if (filtro.posto) partes.push(nomePosto(filtro.posto));
+  if (filtro.sit) partes.push(SITS[filtro.sit].nome.toLowerCase());
+  if (filtro.status !== "todas") partes.push(filtro.status === "feitas" ? "conferidos" : "pendentes");
+  document.getElementById("contagem").textContent = `Mostrando ${vis.length} de ${NP} postos, na ordem da planilha${partes.length ? " (" + partes.join(", ") + ")" : ""}.`;
+  if (!vis.length) {
+    elLista.innerHTML = `<li class="vazio-lista">Nenhum posto com esses filtros. Use Limpar filtros para ver os ${NP}.</li>`;
+    return;
+  }
+  elLista.innerHTML = vis.map(p => {
+    const s = SITS[p.sit], ab = abertas.has(p.id);
+    const quando = feitas[p.id] ? `Conferido${feitas[p.id] !== "sem data" ? " em " + esc(feitas[p.id]) : ""}<span data-por="${esc(quem[p.id] || "")}"></span>.` : "";
+    return `<li class="acao${feitas[p.id] ? " feita" : ""}">
+      <div class="acao-linha">
+        <button class="marcar" data-id="${p.id}" aria-pressed="${!!feitas[p.id]}"${modo === "carregando" || modo === "leitura" ? ' aria-disabled="true"' : ""} aria-label="Marcar ${esc(p.nome)} como conferido">${ICON_OK}</button>
+        <div class="acao-texto"><small>Cód. ${p.id}, linha ${p.linha} da planilha<span class="so-movel">, ${s.nome}, ${n(p.total)} carrinhos</span></small><span>${esc(p.nome)}</span></div>
+        <span class="tag"><span class="bolinha" style="background:${s.cor}"></span>${s.nome}</span>
+        <span class="resp-txt">Central ${n(p.central)}, pista ${n(p.pista)}${p.troca ? ", troca " + n(p.troca) : ""}</span>
+        <span class="pts">${n(p.total)}<small>carrinhos</small></span>
+        <span class="prazo${feitas[p.id] ? " urgente" : ""}">${feitas[p.id] ? "Conferido" : "Print " + p.hora}</span>
+        <button class="abrir" data-id="${p.id}" aria-expanded="${ab}" aria-controls="extra-${p.id}" aria-label="Detalhes de ${esc(p.nome)}">${ICON_SETA}</button>
+      </div>
+      <div class="acao-extra" id="extra-${p.id}" ${ab ? "" : "hidden"}>
+        <div><span class="rot">No sistema, por modelo</span>${tabelaModelos(p)}${quando ? `<p style="color:var(--nevoa);margin-top:10px">${quando}</p>` : ""}${p.sug ? `<p class="sugestao"><strong>Sugestão:</strong> ${esc(p.sug)}</p>` : ""}</div>
+        <div><span class="rot">No Petros, aba ${esc(p.aba)}</span><div class="original">${esc(p.petros)}, relatório de ${LEITURA} às ${p.hora}${p.obs ? ". " + esc(p.obs) : ""}</div>${printMini(p)}</div>
+      </div>
+    </li>`;
+  }).join("");
+  preencherNomes();
+}
+elLista.addEventListener("click", e => {
+  const m = e.target.closest(".marcar");
+  if (m) {
+    const id = m.dataset.id;
+    if (!alternarPosto(id)) return;
+    pintarTudo(); pintarFeitas();
+    const nova = elLista.querySelector(`.marcar[data-id="${id}"]`);
+    if (nova) { nova.focus({ preventScroll: true }); if (feitas[id]) nova.classList.add("pulso"); }
+    const nome = nomePosto(id);
+    avisar(compartilhado() ? (feitas[id] ? `${nome} conferido para todos.` : `${nome} voltou para pendente para todos.`)
+      : !podeSalvar ? "Marcação feita, mas não fica salva neste jeito de abrir o arquivo."
+      : feitas[id] ? `${nome} marcado como conferido e salvo.` : `${nome} voltou para pendente.`);
+    window.dispatchEvent(new CustomEvent("pes:marcada", { detail: { id, feita: !!feitas[id] } }));
+    return;
+  }
+  const ab = e.target.closest(".abrir");
+  if (ab) {
+    const id = ab.dataset.id;
+    abertas.has(id) ? abertas.delete(id) : abertas.add(id);
+    const box = document.getElementById("extra-" + id);
+    box.hidden = !abertas.has(id);
+    ab.setAttribute("aria-expanded", abertas.has(id));
+    window.dispatchEvent(new CustomEvent("pes:abriu", { detail: { id, aberta: abertas.has(id) } }));
+  }
+});
+
+document.getElementById("copiar").addEventListener("click", async () => {
+  const linhas = [
+    `Estoque de carrinhos Shell no Petros, ${LEITURA} (sistema, não contagem física)`,
+    `Rede: ${n(TOT.total)} carrinhos (central ${n(TOT.central)}, pista ${n(TOT.pista)}, troca de óleo ${n(TOT.troca)})`,
+    ""
+  ].concat(NA_PLANILHA.map(p => `${p.nome}: ${n(p.total)} (central ${n(p.central)}, pista ${n(p.pista)}${p.troca ? ", troca " + n(p.troca) : ""})${p.sit !== "ok" ? " - " + SITS[p.sit].nome.toLowerCase() : ""}${feitas[p.id] ? " - conferido" : ""}`));
+  const txt = linhas.join("\n");
+  let ok = true;
+  try { await navigator.clipboard.writeText(txt); }
+  catch (e) {
+    const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand("copy"); } catch (e2) { ok = false; } ta.remove();
+  }
+  avisar(ok ? `Resumo copiado: ${NP} postos, ${nFeitas()} conferidos.` : "Não consegui copiar. Tente de novo.");
+});
+const btnDesmarcar = document.getElementById("desmarcar");
+let armado = null;
+const desarmar = () => { clearTimeout(armado); armado = null; btnDesmarcar.textContent = "Desmarcar tudo"; btnDesmarcar.classList.remove("perigo"); };
+btnDesmarcar.addEventListener("click", () => {
+  const qtd = nFeitas();
+  if (!qtd) { avisar("Nenhum posto estava marcado."); return; }
+  if (bloqueado()) return;
+  /* primeiro clique arma, segundo clique (em até 4 s) confirma */
+  if (!armado) {
+    btnDesmarcar.textContent = `Confirmar: desmarcar ${qtd} ${qtd === 1 ? "posto" : "postos"}`;
+    btnDesmarcar.classList.add("perigo");
+    armado = setTimeout(desarmar, 4000);
+    return;
+  }
+  desarmar();
+  Object.keys(feitas).forEach(id => {
+    const antes = feitas[id]; delete feitas[id]; delete quem[id];
+    if (modo === "nuvem") gravarNuvem(id, false, antes);
+  });
+  if (!compartilhado()) salvarLocal();
+  pintarTudo(); pintarFeitas();
+  avisar(compartilhado() ? "Todos os postos voltaram para pendente para todos." : "Todos os postos voltaram para pendente.");
+});
+
+/* ---------- Na pista, por modelo ---------- */
+(() => {
+  const vz = porSit("vazia");
+  document.getElementById("lub-desc").textContent =
+    `Os ${n(TOT.pista)} carrinhos à vista do cliente, ${pct(TOT.share)} do estoque. Cada cor é um modelo. ${maiorPista.nome} sozinho tem ${pct(maiorPista.pista / TOT.pista)} da pista da rede` +
+    (vz.length ? `; ${listaNomes(vz.map(p => p.nome))} não ${vz.length > 1 ? "têm" : "tem"} nenhum.` : ".");
+  document.getElementById("lub-legenda").innerHTML = MODELOS.map(m => `<li><span class="amostra" style="background:${m.cor}"></span>${m.nome}</li>`).join("");
+  const max = Math.max(1, ...POSTOS.map(p => p.pista));
+  const ord = [...POSTOS].sort((a, b) => b.pista - a.pista || b.total - a.total);
+  const dica = p => !p.total ? `${p.nome}: sem carrinho cadastrado` : `${p.nome}: ${n(p.pista)} na pista (${MODELOS.map((m, i) => m.curto + " " + n(p.p[i])).join(", ")}) e ${n(p.central)} no central`;
+  document.getElementById("lub").innerHTML = ord.map(p => `
+    <div class="lub-row" data-dica="${esc(dica(p))}" tabindex="0" aria-label="${esc(dica(p))}">
+      <span>${esc(p.nome)}</span>
+      <span class="lp"><span class="lp-b" style="width:${p.pista / max * 100}%">${MODELOS.map((m, i) => p.p[i] ? `<span style="flex:${p.p[i]} 0 0;background:${m.cor}"></span>` : "").join("")}</span></span>
+      <span class="num${p.total && !p.pista ? " zero" : ""}">${p.total ? n(p.pista) : "–"}</span><span class="num fraco">${p.total ? n(p.central) : "–"}</span>
+    </div>`).join("") + `
+    <div class="lub-row soma"><span>${NP} postos</span><span></span><span class="num">${n(TOT.pista)}</span><span class="num">${n(TOT.central)}</span></div>`;
+})();
+
+/* ---------- Quanto está à vista ---------- */
+(() => {
+  const TETO = .25; /* a pista vai até 25% do estoque; acima disso a barra fica cheia */
+  const acima = COM_ESTOQUE.filter(p => p.central && p.share >= TOT.share);
+  const semC = porSit("semc");
+  document.getElementById("sb-desc").textContent =
+    `A parte do estoque de cada posto que está na pista. A marca branca é a média da rede, ${pct(TOT.share)}; a barra acende em quem passa dela e ainda tem reserva no central (${acima.length} dos ${COM_ESTOQUE.length} postos com estoque).` +
+    (semC.length ? ` ${listaNomes(semC.map(p => p.nome))} ${semC.length > 1 ? "estão" : "está"} com tudo na pista e nada no central.` : "") + ` A escala vai até 25%: acima disso a barra fica cheia.`;
+  const ord = [...POSTOS].sort((a, b) => (b.total ? 1 : 0) - (a.total ? 1 : 0) || b.share - a.share || b.total - a.total);
+  document.getElementById("sbox").innerHTML = ord.map(p => {
+    const dicaSb = !p.total ? `${p.nome}: sem carrinho cadastrado` : `${p.nome}: ${n(p.pista)} de ${n(p.total)} na pista, ${pct(p.share)}${p.central ? "" : "; nada no central para repor"}`;
+    const barra = !p.total ? `<span class="sb-falta">Sem carrinho cadastrado</span>`
+      : !p.pista ? `<span class="sb-falta forte">Pista vazia: ${n(p.central)} no central</span>`
+      : `<span class="sb-pista"><span class="sb-barra" style="width:${Math.max(.8, Math.min(p.share, TETO) / TETO * 100)}%"></span><i style="left:${TOT.share / TETO * 100}%"></i></span>`;
+    return `<div class="sb-row${p.total && p.central && p.share >= TOT.share ? " bateu" : ""}" data-dica="${esc(dicaSb)}" tabindex="0" aria-label="${esc(dicaSb)}">
+      <span>${esc(p.nome)}</span>${barra}
+      <span class="num">${p.total ? pct(p.share) : "–"}</span><span class="num">${p.total ? n(p.pista) : "–"}</span>
+    </div>`;
+  }).join("");
+})();
+
+/* ---------- O que pede atenção ---------- */
+const atencao = POSTOS.filter(p => p.sit !== "ok").sort((a, b) => SITS[a.sit].ordem - SITS[b.sit].ordem || b.total - a.total);
+document.getElementById("fora-desc").textContent =
+  `${atencao.length} dos ${NP} postos têm algo a ajustar no estoque de carrinhos: pista vazia ou baixa, falta de reserva no central ou relatório vazio. Ao lado de cada um vai um próximo passo sugerido, para vocês decidirem quem assume.`;
+document.getElementById("fora").innerHTML = atencao.map(p => {
+  const s = SITS[p.sit];
+  const chips = !p.total ? `<span class="fora-chip">Relatório vazio</span>`
+    : `<span class="fora-chip${p.central ? "" : " ruim"}">Central <b>${n(p.central)}</b></span><span class="fora-chip${p.pista ? "" : " ruim"}">Pista <b>${n(p.pista)}</b></span>` +
+      (p.pista && p.faltaPista.length ? `<span class="fora-chip ruim">Sem na pista <b>${p.faltaPista.map(i => MODELOS[i].curto).join(", ")}</b></span>` : "") +
+      (p.sit === "baixa" && !p.faltaPista.length ? `<span class="fora-chip ruim">Na pista <b>${pct(p.share)}</b></span>` : "");
+  return `<li class="fora-item">
+    <span class="fora-nome">${esc(p.nome)}<small><span class="bolinha" style="background:${s.cor}"></span>${s.nome}</small></span>
+    <span class="fora-comp">${chips}</span>
+    <span class="fora-obs">${esc(p.sug)}</span>
+    <span class="num" data-valor="${p.total}">${n(p.total)}</span>
+  </li>`;
+}).join("");
+
+/* ---------- Dica flutuante ---------- */
+const dica = document.getElementById("dica");
+function mostrarDica(alvo, x, y) {
+  dica.textContent = alvo.dataset.dica;
+  dica.classList.add("on");
+  const w = dica.offsetWidth, h = dica.offsetHeight;
+  let left = x + 16, top = y - h - 14;
+  if (left + w > innerWidth - 8) left = x - w - 16;
+  if (top < 8) top = y + 20;
+  dica.style.left = Math.max(8, left) + "px"; dica.style.top = top + "px";
+}
+document.addEventListener("mousemove", e => {
+  const alvo = e.target.closest("[data-dica]");
+  if (alvo) mostrarDica(alvo, e.clientX, e.clientY); else dica.classList.remove("on");
+});
+document.addEventListener("focusin", e => {
+  const alvo = e.target.closest("[data-dica]");
+  if (alvo && alvo.matches(":focus-visible")) { const r = alvo.getBoundingClientRect(); mostrarDica(alvo, r.left + Math.min(r.width / 2, 120), r.top); }
+});
+document.addEventListener("focusout", () => dica.classList.remove("on"));
+document.addEventListener("scroll", () => dica.classList.remove("on"), { passive: true });
+
+let tAviso;
+function avisar(t) {
+  const el = document.getElementById("aviso");
+  el.textContent = t; el.classList.add("on");
+  clearTimeout(tAviso); tAviso = setTimeout(() => el.classList.remove("on"), 2600);
+}
+
+/* Exportar a lista inteira (Markdown do claude.ai), com a conferência de cada posto */
+addEventListener("claude:export", e => {
+  if (!e.detail || typeof e.detail.setRows !== "function") return;
+  e.detail.setRows("#lista", NA_PLANILHA.map(p => ({
+    "Posto": p.nome, "Código": p.id, "Central": n(p.central), "Pista": n(p.pista), "Troca de óleo": n(p.troca), "Total": n(p.total),
+    "Situação": SITS[p.sit].nome, "Conferência": feitas[p.id] ? "Conferido " + feitas[p.id] : "Pendente", "Sugestão": p.sug
+  })));
+});
+
+/* ---------- Início ---------- */
+function pintarTudo() { pintarMatriz(); pintarModelos(); pintarLista(); pintarDetalhe(); }
+sincronizarFiltros();
+pintarPontos();
+pintarRaio();
+pintarTudo();
+pintarEstadoSalvo();
+pintarVisores(false);
+
+/* API usada pela coreografia (GSAP) e pela cena 3D (Three.js) */
+window.PES = {
+  POSTOS, TOT, MEDIA, ESC, n, nf2,
+  pintarVisores,
+  selecionar(id) { abrirPosto(id); }
+};
+
+/* ---------- Banco compartilhado (só quando a página está publicada no claude.ai) ---------- */
+if (hospedada) (async () => {
+  const voltarLocal = estado => { modo = estado; feitas = feitasLocal; pintarTudo(); pintarFeitas(); pintarEstadoSalvo(); };
+  /* se o banco não responder em 10 s, segue no navegador */
+  const limite = setTimeout(() => { if (modo === "carregando") voltarLocal("erro"); }, 10000);
+  try {
+    const [d, u] = await Promise.all([window.claude.use("db"), window.claude.use("user")]);
+    usuario = u;
+    if (!d) { clearTimeout(limite); voltarLocal("local"); return; }
+    db = d;
+    if (u) {
+      try { meuId = (await u.id()) || ""; } catch (e) {}
+      try { if ((await u.can("data.write")) === false) podeEscrever = false; } catch (e) {}
+    }
+    db.collection("conferencias").onSnapshot(snap => {
+      clearTimeout(limite);
+      const novo = {};
+      let ultimo = "";
+      Object.keys(quem).forEach(k => delete quem[k]);
+      (snap.docs || []).forEach(doc => {
+        const v = doc.data() || {};
+        const id = typeof v.posto === "string" ? v.posto : "";
+        if (v.feita !== true || !POSTOS.some(p => p.id === id)) return;
+        const dt = new Date(v.em);
+        novo[id] = isNaN(dt) ? "sem data" : dataCurta(dt);
+        quem[id] = typeof v.por === "string" ? v.por : "";
+        if (typeof v.em === "string" && v.em > ultimo) ultimo = v.em;
+      });
+      feitas = novo;
+      salvoEm = ultimo || null;
+      if (modo !== "leitura") modo = podeEscrever ? "nuvem" : "leitura";
+      pintarTudo(); pintarFeitas(); pintarEstadoSalvo();
+    }, () => { clearTimeout(limite); voltarLocal("erro"); });
+  } catch (e) { clearTimeout(limite); voltarLocal("erro"); }
+})();
+})();
+</script>
+
+<script>
+/* =====================================================================
+   B. COREOGRAFIA (GSAP + ScrollTrigger + ScrollSmoother + SplitText)
+   ===================================================================== */
+(() => {
+"use strict";
+const html = document.documentElement;
+const E = window.CENA;
+const PES = window.PES;
+const reduzir = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const FINAL = { hoje: 1, plano: 1, fora: 1, p650: 1, foco: 0, orbita: .6, altura: .6, ambiente: 0, rotulos: 1 };
+
+/* Sem GSAP (CDN bloqueada) ou com movimento reduzido: tudo aparece pronto, sem animação */
+if (!window.gsap || !window.ScrollTrigger || reduzir) {
+  Object.assign(E, FINAL);
+  html.classList.add("pronto");
+  PES.pintarVisores(false);
+  return;
+}
+
+gsap.registerPlugin(ScrollTrigger, ScrollSmoother, SplitText);
+html.classList.add("movimento");
+
+/* ---------- Rolagem suave (desligada no toque, onde a rolagem nativa é melhor) ---------- */
+const smoother = ScrollSmoother.create({ wrapper: "#smooth-wrapper", content: "#smooth-content", smooth: 1.15, effects: false, smoothTouch: 0 });
+window.PES_ROLAR = sel => smoother.scrollTo(sel, true, "top 80px");
+document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener("click", e => {
+  const alvo = a.getAttribute("href");
+  if (alvo.length < 2 || !document.querySelector(alvo)) return;
+  e.preventDefault();
+  smoother.scrollTo(alvo === "#topo" ? 0 : alvo, true, "top 80px");
+}));
+
+/* Estados iniciais do que entra na abertura (antes de liberar a revelação segura) */
+gsap.set("[data-intro]:not(h1)", { autoAlpha: 0 });
+const tituloSplit = SplitText.create("#t-hero", { type: "chars,words", mask: "chars" });
+gsap.set(tituloSplit.chars, { yPercent: 115 });
+html.classList.add("pronto");
+
+/* ---------- 1. Abertura: a cobertura acende, o título sobe, as colunas crescem ---------- */
+function abertura() {
+  const tl = gsap.timeline({ defaults: { ease: "expo.out" } });
+  tl.fromTo(".cobertura", { yPercent: -110, autoAlpha: 1 }, { yPercent: 0, duration: 1.1 })
+    .to(tituloSplit.chars, { yPercent: 0, duration: 1.3, stagger: .028 }, "-=.7")
+    .to("#lead", { autoAlpha: 1, duration: 1 }, "-=1")
+    .from("#lead", { y: 26, duration: 1.2 }, "<")
+    .to(".fonte-curta", { autoAlpha: 1, duration: .8 }, "-=.9")
+    .to(E, { hoje: 1, duration: 2.4, ease: "power3.inOut" }, "-=1.4")
+    .to(".visor", { autoAlpha: 1, duration: .9, stagger: .12 }, "-=1.9")
+    .from(".visor", { y: 34, duration: 1.1, stagger: .12 }, "<")
+    .add(() => { PES.pintarVisores(true); document.querySelectorAll(".visor").forEach(v => v.classList.add("ligado")); }, "<.15")
+    .to(E, { rotulos: 1, duration: 1, ease: "power2.out" }, "-=.8")
+    .to(".rolar-dica", { autoAlpha: 1, duration: .8 }, "-=.6");
+  return tl;
+}
+
+/* ---------- 2. Saída da abertura: as colunas vão para o centro ---------- */
+gsap.to(E, { foco: 1, ease: "none", scrollTrigger: { trigger: ".hero", start: "top top", end: "bottom top", scrub: true } });
+gsap.to(".hero .wrap", { yPercent: -14, opacity: .25, ease: "none", scrollTrigger: { trigger: ".hero", start: "top top", end: "bottom 15%", scrub: true } });
+
+/* ---------- 3. História em 3D: seção fixada, quatro passos ---------- */
+const passos = gsap.utils.toArray(".passo");
+const entra = { autoAlpha: 1, y: 0, duration: .55, ease: "power3.out" };
+const sai = { autoAlpha: 0, y: -46, duration: .45, ease: "power2.in" };
+gsap.set(passos, { y: 46 });
+const tlH = gsap.timeline({
+  scrollTrigger: {
+    trigger: ".historia", start: "top top", end: () => "+=" + innerHeight * 3.4,
+    scrub: 1, pin: true, anticipatePin: 1, invalidateOnRefresh: true,
+    onUpdate: s => gsap.set(".historia-barra span", { scaleY: s.progress })
+  }
+});
+/* cada passo: o cartão anterior sai, o próximo entra logo depois, e a cena muda junto */
+tlH.to(passos[0], entra)
+   .to(E, { orbita: .22, duration: 1 }, "<")
+   .to(passos[0], sai, "+=.45")
+   .to(passos[1], entra, "-=.05")
+   .to(E, { plano: 1, orbita: .48, altura: .15, duration: 1.3, ease: "power2.inOut" }, "<")
+   .to(passos[1], sai, "+=.35")
+   .to(passos[2], entra, "-=.05")
+   .to(E, { fora: 1, p650: 1, orbita: .72, altura: .55, duration: 1.3, ease: "power2.inOut" }, "<")
+   .to(passos[2], sai, "+=.35")
+   .to(passos[3], entra, "-=.05")
+   .to(E, { orbita: 1, altura: 1, duration: 1.3, ease: "power2.inOut" }, "<")
+   .to({}, { duration: .6 });
+
+/* ---------- 4. As colunas afundam na pista quando o painel começa ---------- */
+gsap.to(E, { ambiente: 1, ease: "none", scrollTrigger: { trigger: "main", start: "top 90%", end: "top 20%", scrub: true } });
+
+/* ---------- 5. Navegação: compacta, barra de progresso, seção ativa ---------- */
+ScrollTrigger.create({ start: 80, end: "max", onToggle: s => html.classList.toggle("compacta", s.isActive) });
+gsap.to(".nav-progresso", { scaleX: 1, ease: "none", scrollTrigger: { start: 0, end: "max", scrub: .3 } });
+document.querySelectorAll(".nav-links a").forEach(a => {
+  const sec = document.querySelector(a.getAttribute("href"));
+  if (sec) ScrollTrigger.create({ trigger: sec, start: "top 55%", end: "bottom 45%", onToggle: s => a.classList.toggle("ativo", s.isActive) });
+});
+
+/* ---------- 6. Painéis: entram, acendem e animam seus gráficos ---------- */
+/* revela uma vez; o que ficar pendente perto do fim da página roda quando a rolagem chega ao final */
+const pendentes = new Set();
+const revelar = (gatilho, aoEntrar, inicio = "top 82%") => {
+  let feito = false;
+  const rodar = () => { if (feito) return; feito = true; pendentes.delete(rodar); aoEntrar(); };
+  pendentes.add(rodar);
+  ScrollTrigger.create({ trigger: gatilho, start: inicio, once: true, onEnter: rodar });
+};
+ScrollTrigger.create({ start: () => ScrollTrigger.maxScroll(window) - 4, end: "max", onEnter: () => [...pendentes].forEach(f => f()) });
+const conta = (el, dur = 1.4) => {
+  const alvo = +el.dataset.valor, o = { v: 0 };
+  gsap.to(o, { v: alvo, duration: dur, ease: "power3.out", onUpdate: () => { el.textContent = PES.n(Math.round(o.v)); } });
+};
+const q = s => document.querySelectorAll(s);
+
+gsap.utils.toArray(".painel").forEach(p => {
+  gsap.set(p, { autoAlpha: 0, y: 80, scale: .985 });
+  const h2 = p.querySelector("h2");
+  const sp = h2 ? SplitText.create(h2, { type: "words", mask: "words" }) : null;
+  if (sp) gsap.set(sp.words, { yPercent: 110 });
+  revelar(p, () => {
+    gsap.to(p, { autoAlpha: 1, y: 0, scale: 1, duration: 1.3, ease: "expo.out" });
+    if (sp) gsap.to(sp.words, { yPercent: 0, duration: 1.1, ease: "expo.out", stagger: .05, delay: .15 });
+    p.classList.add("aceso");
+  }, "top 88%");
+});
+
+/* Carrinhos por posto: as barras enchem como um tanque */
+gsap.set("#pontos-linhas .seg", { scaleX: 0 });
+gsap.set("#pontos-linhas .l650", { scaleY: 0 });
+revelar("#s-pontos", () => {
+  q("#pontos-linhas .pl-row").forEach((row, i) => {
+    const segs = row.querySelectorAll(".seg");
+    gsap.to(segs, { scaleX: 1, duration: .75, ease: "power2.inOut", stagger: .55, delay: .35 + i * .08 });
+  });
+  gsap.to(q("#pontos-linhas .l650"), { scaleY: 1, duration: .6, ease: "back.out(3)", stagger: .05, delay: 1.6 });
+  q("#totais .cifra").forEach((c, i) => gsap.delayedCall(.5 + i * .15, () => conta(c)));
+}, "top 70%");
+
+/* Raio-X: acende posto a posto, como o painel da bomba ligando */
+const POSTOS_N = PES.POSTOS.length;
+gsap.set("#raio .rx", { autoAlpha: 0, scale: .7 });
+revelar("#s-raio", () => gsap.to(q("#raio .rx"), { autoAlpha: 1, scale: 1, duration: .45, ease: "back.out(1.8)", stagger: { amount: 1.1, grid: [POSTOS_N, 7], from: "start" }, delay: .25 }), "top 75%");
+
+/* Matriz: as células aparecem em onda a partir do canto */
+gsap.set("#matriz .mz-cel", { autoAlpha: 0, scale: .6 });
+revelar("#s-mapa", () => gsap.to(q("#matriz .mz-cel"), { autoAlpha: 1, scale: 1, duration: .6, ease: "back.out(2)", stagger: { amount: .8, grid: [POSTOS_N, 4], from: "start" }, delay: .3 }), "top 72%");
+
+/* Por modelo: cada barra corre do central para a pista */
+gsap.set("#responsaveis .resp-barra span", { scaleX: 0 });
+revelar("#s-resp", () => gsap.to(q("#responsaveis .resp-barra span"), { scaleX: 1, duration: .6, ease: "power3.out", stagger: .07, delay: .35 }), "top 72%");
+
+/* Lista de conferência */
+gsap.set(["#acoes .filtro", "#limpar"], { autoAlpha: 0, y: 18 });
+gsap.set("#lista .acao", { autoAlpha: 0, x: -26 });
+revelar("#acoes", () => {
+  gsap.to(q("#acoes .filtro, #limpar"), { autoAlpha: 1, y: 0, duration: .7, ease: "power3.out", stagger: .07, delay: .3 });
+  gsap.to(q("#lista .acao"), { autoAlpha: 1, x: 0, duration: .7, ease: "power3.out", stagger: .045, delay: .45 });
+}, "top 75%");
+
+/* Na pista */
+gsap.set("#lub .lp-b", { scaleX: 0 });
+revelar("#s-lub", () => gsap.to(q("#lub .lp-b"), { scaleX: 1, duration: 1, ease: "power3.inOut", stagger: .07, delay: .35 }), "top 72%");
+
+/* Quanto está à vista: as barras correm até a parte na pista de cada posto */
+gsap.set("#sbox .sb-barra", { scaleX: 0 });
+gsap.set("#sbox .sb-pista i", { scaleY: 0 });
+revelar("#s-sb", () => {
+  gsap.to(q("#sbox .sb-pista i"), { scaleY: 1, duration: .5, ease: "power2.out", stagger: .04, delay: .2 });
+  gsap.to(q("#sbox .sb-barra"), { scaleX: 1, duration: 1, ease: "power3.inOut", stagger: .06, delay: .35 });
+}, "top 72%");
+
+/* O que pede atenção */
+gsap.set("#fora .fora-item", { autoAlpha: 0, y: 22 });
+revelar("#s-fora", () => {
+  gsap.to(q("#fora .fora-item"), { autoAlpha: 1, y: 0, duration: .7, ease: "power3.out", stagger: .06, delay: .3 });
+  q("#fora .num").forEach((c, i) => gsap.delayedCall(.4 + i * .06, () => conta(c, 1)));
+}, "top 85%");
+
+gsap.set("footer p", { autoAlpha: 0, y: 20 });
+revelar("footer", () => gsap.to(q("footer p"), { autoAlpha: 1, y: 0, stagger: .1, duration: .8, ease: "power3.out" }), "top 96%");
+
+/* ---------- 7. Respostas às ações da pessoa ---------- */
+window.addEventListener("pes:detalhe", () => {
+  gsap.from("#detalhe h3, #detalhe .desc", { autoAlpha: 0, y: 12, duration: .5, ease: "power3.out", stagger: .05 });
+  gsap.from("#detalhe .comp-trilho span", { scaleX: 0, duration: .7, ease: "power3.out", stagger: .03 });
+  gsap.from("#detalhe .fatos li", { autoAlpha: 0, x: 16, duration: .5, ease: "power3.out", stagger: .04 });
+});
+window.addEventListener("pes:marcada", e => {
+  const v = document.querySelector(".visor");
+  v.classList.remove("pulso"); void v.offsetWidth; v.classList.add("pulso");
+  if (e.detail.feita) gsap.from(`#lista .marcar[data-id="${e.detail.id}"]`, { scale: .6, duration: .6, ease: "back.out(4)" });
+});
+window.addEventListener("pes:abriu", e => {
+  if (e.detail.aberta) gsap.from(`#extra-${e.detail.id} > div`, { autoAlpha: 0, y: -8, duration: .45, ease: "power3.out", stagger: .06 });
+  ScrollTrigger.refresh();
+});
+/* clique numa coluna 3D (disparado pela cena) */
+window.addEventListener("pes:torre", e => { PES.selecionar(e.detail.id); smoother.scrollTo("#detalhe", true, "top 120px"); });
+
+/* ---------- 8. Microinterações: cursor, botões magnéticos, luz nos painéis ---------- */
+if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
+  html.classList.add("cursor-custom");
+  const anel = document.querySelector(".cursor-anel"), ponto = document.querySelector(".cursor-ponto"), rot = document.querySelector(".cursor-rotulo");
+  gsap.set([anel, ponto], { xPercent: -50, yPercent: -50 });
+  const ax = gsap.quickTo(anel, "x", { duration: .45, ease: "power3" }), ay = gsap.quickTo(anel, "y", { duration: .45, ease: "power3" });
+  const px = gsap.quickTo(ponto, "x", { duration: .06 }), py = gsap.quickTo(ponto, "y", { duration: .06 });
+  const rx = gsap.quickTo(rot, "x", { duration: .3 }), ry = gsap.quickTo(rot, "y", { duration: .3 });
+  addEventListener("pointermove", e => {
+    ax(e.clientX); ay(e.clientY); px(e.clientX); py(e.clientY); rx(e.clientX); ry(e.clientY);
+    html.classList.toggle("cursor-ativo", !!e.target.closest("a, button, select, label, [data-dica], .comp"));
+  }, { passive: true });
+  document.addEventListener("mouseleave", () => gsap.to([anel, ponto], { autoAlpha: 0, duration: .2 }));
+  document.addEventListener("mouseenter", () => gsap.to([anel, ponto], { autoAlpha: 1, duration: .2 }));
+
+  document.querySelectorAll(".botao, .nav-links a, .marca").forEach(el => {
+    const xTo = gsap.quickTo(el, "x", { duration: .6, ease: "elastic.out(1, .4)" });
+    const yTo = gsap.quickTo(el, "y", { duration: .6, ease: "elastic.out(1, .4)" });
+    el.addEventListener("pointermove", e => {
+      const r = el.getBoundingClientRect();
+      xTo((e.clientX - r.left - r.width / 2) * .28); yTo((e.clientY - r.top - r.height / 2) * .38);
+    });
+    el.addEventListener("pointerleave", () => { xTo(0); yTo(0); });
+  });
+
+  document.addEventListener("pointermove", e => {
+    const p = e.target.closest(".painel, .passo"); if (!p) return;
+    const r = p.getBoundingClientRect();
+    p.style.setProperty("--mx", (e.clientX - r.left) + "px");
+    p.style.setProperty("--my", (e.clientY - r.top) + "px");
+  }, { passive: true });
+
+  /* inclinação leve nos visores da bomba */
+  document.querySelectorAll(".visor").forEach(v => {
+    const rX = gsap.quickTo(v, "rotationX", { duration: .6, ease: "power3" }), rY = gsap.quickTo(v, "rotationY", { duration: .6, ease: "power3" });
+    gsap.set(v, { transformPerspective: 700 });
+    v.addEventListener("pointermove", e => { const r = v.getBoundingClientRect(); rY(((e.clientX - r.left) / r.width - .5) * 10); rX(-((e.clientY - r.top) / r.height - .5) * 10); });
+    v.addEventListener("pointerleave", () => { rX(0); rY(0); });
+  });
+}
+
+/* Só começa depois que as fontes carregam, para o SplitText medir certo */
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => {
+  ScrollTrigger.refresh();
+  abertura();
+});
+addEventListener("load", () => ScrollTrigger.refresh());
+})();
+</script>
+
+<script type="module">
+/* =====================================================================
+   C. CENA 3D (Three.js): uma coluna de carrinhos por posto sobre a pista à noite
+   ===================================================================== */
+import * as THREE from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+const PES = window.PES, E = window.CENA;
+const html = document.documentElement;
+const canvas = document.getElementById("cena");
+const reduzir = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const toqueApenas = matchMedia("(hover: none)").matches;
+
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+} catch (err) {
+  html.classList.add("sem3d");
+  throw err;
+}
+const estreitoAgora = () => innerWidth / innerHeight < .95;
+renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth <= 720 ? 1.5 : 1.75));
+renderer.setSize(innerWidth, innerHeight);
+renderer.setClearColor(0x0B1828, 1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x0B1828, 16, 46);
+/* fundo pela cena, e não pela cor de limpeza: assim o brilho trata céu e pista do mesmo jeito, sem emenda no horizonte */
+scene.background = new THREE.Color(0x0B1828);
+const camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, .1, 140);
+
+/* ---------- Luzes: céu noturno + luz quente da cobertura ---------- */
+scene.add(new THREE.HemisphereLight(0x8fb0d8, 0x08121e, .55));
+const luzCobertura = new THREE.DirectionalLight(0xfff0c8, 2.2); luzCobertura.position.set(-6, 14, 9); scene.add(luzCobertura);
+const contraluz = new THREE.DirectionalLight(0x3d6fb3, 1.4); contraluz.position.set(10, 5, -6); scene.add(contraluz);
+
+const AMARELO = new THREE.Color("#FBCE07");
+const H = 5.4;                    /* topo da escala (ESC carrinhos) = 5,4 unidades: a coluna mais alta cabe no enquadramento da abertura */
+const ALTMEDIA = H * PES.MEDIA / PES.ESC;
+
+/* Pedaços de shader do Three para neblina e saída de cor */
+const fogUni = THREE.UniformsLib.fog;
+const fimShader = `#include <tonemapping_fragment>
+#include <colorspace_fragment>
+#include <fog_fragment>`;
+
+/* ---------- Pista: asfalto com grade e uma onda de luz ---------- */
+const mundo = new THREE.Group(); scene.add(mundo);
+const pisoMat = new THREE.ShaderMaterial({
+  fog: true,
+  uniforms: THREE.UniformsUtils.merge([fogUni, {
+    uTempo: { value: 0 },
+    uBase: { value: new THREE.Color("#0A1626") },
+    uLinha: { value: new THREE.Color("#2B4563") },
+    uLuz: { value: AMARELO.clone() }
+  }]),
+  vertexShader: `
+    #include <fog_pars_vertex>
+    varying vec3 vW;
+    void main(){
+      vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz;
+      vec4 mvPosition = viewMatrix * w;
+      gl_Position = projectionMatrix * mvPosition;
+      #include <fog_vertex>
+    }`,
+  fragmentShader: `
+    #include <fog_pars_fragment>
+    uniform float uTempo; uniform vec3 uBase; uniform vec3 uLinha; uniform vec3 uLuz;
+    varying vec3 vW;
+    float grade(vec2 p, float esp){ vec2 q = p / esp; vec2 g = abs(fract(q - .5) - .5) / fwidth(q); return 1.0 - min(min(g.x, g.y), 1.0); }
+    void main(){
+      float g = grade(vW.xz, 1.0) * .22 + grade(vW.xz, 4.0) * .55;
+      float perto = smoothstep(32.0, 3.0, length(vW.xz));
+      vec3 col = uBase + uLinha * g * perto;
+      float centro = length(vW.xz - vec2(0.0, -0.6));
+      col += uLuz * .16 * smoothstep(11.0, 0.0, centro);
+      float onda = smoothstep(.45, 0.0, abs(centro - mod(uTempo * 2.4, 36.0))) * perto;
+      col += uLuz * onda * .10;
+      gl_FragColor = vec4(col, 1.0);
+      ${fimShader}
+    }`
+});
+const piso = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), pisoMat);
+piso.rotation.x = -Math.PI / 2;
+mundo.add(piso);
+
+/* ---------- Materiais das colunas ---------- */
+const geoCaixa = new THREE.BoxGeometry(1, 1, 1); geoCaixa.translate(0, .5, 0);
+const geoBordas = new THREE.EdgesGeometry(geoCaixa);
+
+/* listras da pista: as mesmas do gráfico 2D, subindo devagar como combustível */
+const listraVert = `
+  #include <fog_pars_vertex>
+  varying vec3 vW;
+  void main(){
+    vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz;
+    vec4 mvPosition = viewMatrix * w;
+    gl_Position = projectionMatrix * mvPosition;
+    #include <fog_vertex>
+  }`;
+const listraFrag = `
+  #include <fog_pars_fragment>
+  uniform float uTempo; uniform vec3 uCor; uniform float uRealce;
+  varying vec3 vW;
+  void main(){
+    float s = vW.y * 3.4 + (vW.x + vW.z) * 2.3 - uTempo * .9;
+    float listra = smoothstep(.42, .5, fract(s)) - smoothstep(.92, 1.0, fract(s));
+    float a = listra * .62 + .05;
+    vec3 col = uCor * (.42 + listra * .5 + uRealce * .55);
+    gl_FragColor = vec4(col, a);
+    ${fimShader}
+  }`;
+
+/* textura de poça de luz (gradiente radial desenhado num canvas) */
+const poca = (() => {
+  const c = document.createElement("canvas"); c.width = c.height = 128;
+  const g = c.getContext("2d"), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, "rgba(251,206,7,.9)"); gr.addColorStop(.35, "rgba(251,206,7,.25)"); gr.addColorStop(1, "rgba(251,206,7,0)");
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+
+/* ---------- Uma coluna por posto ---------- */
+const torresGrupo = new THREE.Group(); mundo.add(torresGrupo);
+const torres = PES.POSTOS.map((p, i) => {
+  const g = new THREE.Group(); torresGrupo.add(g);
+
+  const matHoje = new THREE.MeshStandardMaterial({ color: 0xFBCE07, emissive: 0xE0A800, emissiveIntensity: .16, roughness: .32, metalness: .15 });
+  const mHoje = new THREE.Mesh(geoCaixa, matHoje);
+  const topo = new THREE.Mesh(new THREE.BoxGeometry(1.06, .045, 1.06), new THREE.MeshBasicMaterial({ color: 0xFFF6C4 }));
+
+  const matPlano = new THREE.ShaderMaterial({
+    fog: true, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: THREE.UniformsUtils.merge([fogUni, { uTempo: { value: 0 }, uCor: { value: AMARELO.clone() }, uRealce: { value: 0 } }]),
+    vertexShader: listraVert, fragmentShader: listraFrag
+  });
+  const mPlano = new THREE.Mesh(geoCaixa, matPlano);
+  mPlano.add(new THREE.LineSegments(geoBordas, new THREE.LineBasicMaterial({ color: 0xFBCE07, transparent: true, opacity: .85 })));
+
+  const mFora = new THREE.Mesh(geoCaixa, new THREE.MeshStandardMaterial({ color: 0x3B4F66, transparent: true, opacity: .26, roughness: .15, metalness: .2, depthWrite: false }));
+  mFora.add(new THREE.LineSegments(geoBordas, new THREE.LineBasicMaterial({ color: 0x8aa0b8, transparent: true, opacity: .45 })));
+
+  const luz = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), new THREE.MeshBasicMaterial({ map: poca, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .55 }));
+  luz.rotation.x = -Math.PI / 2; luz.position.y = .02;
+
+  g.add(mHoje, topo, mPlano, mFora, luz);
+  [mHoje, mPlano, mFora].forEach(m => { m.userData.idx = i; });
+
+  /* rótulo HTML que acompanha a coluna */
+  const el = document.createElement("div");
+  el.className = "rot3d";
+  const b = document.createElement("b");
+  b.innerHTML = `<i class="longo"></i><i class="curto"></i>`;
+  b.querySelector(".longo").textContent = p.nome;
+  b.querySelector(".curto").textContent = p.curto;
+  const num = document.createElement("span"); num.textContent = "0";
+  el.append(b, num);
+  document.getElementById("rotulos3d").appendChild(el);
+
+  return { id: p.id, g, mHoje, topo, mPlano, mFora, luz, matHoje, matPlano, el, num,
+           hoje: p.central / PES.ESC, plano: p.pista / PES.ESC, fora: p.troca / PES.ESC, pHoje: p.central, pPlano: p.pista, pFora: p.troca,
+           realce: 0, ultimo: -1, alto: 0 };
+});
+/* colunas zeradas não recebem clique (não há o que mostrar em 3D) */
+const alvosRaio = torres.flatMap(t => [t.mHoje, t.mPlano, t.mFora]);
+
+/* ---------- Plano da média por posto ---------- */
+const p650Mat = new THREE.MeshBasicMaterial({ color: 0xDD1D21, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+const p650 = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), p650Mat);
+p650.rotation.x = -Math.PI / 2;
+const p650Borda = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([
+  new THREE.Vector3(-.5, 0, -.5), new THREE.Vector3(.5, 0, -.5), new THREE.Vector3(.5, 0, .5), new THREE.Vector3(-.5, 0, .5)
+]), new THREE.LineBasicMaterial({ color: 0xFF3B40, transparent: true, opacity: 0 }));
+const grupo650 = new THREE.Group(); grupo650.add(p650, p650Borda); grupo650.position.y = ALTMEDIA;
+torresGrupo.add(grupo650);
+const rot650 = document.createElement("div"); rot650.className = "rot650"; rot650.textContent = `${PES.n(PES.MEDIA)}, média por posto`;
+document.getElementById("rotulos3d").appendChild(rot650);
+
+/* ---------- Partículas: poeira de luz subindo sob a cobertura ---------- */
+const NPART = innerWidth <= 720 ? 520 : 1500;
+const pos = new Float32Array(NPART * 3), sem = new Float32Array(NPART);
+for (let i = 0; i < NPART; i++) {
+  pos[i * 3] = (Math.random() - .5) * 34; pos[i * 3 + 1] = Math.random() * 16; pos[i * 3 + 2] = (Math.random() - .5) * 26 - 2;
+  sem[i] = Math.random();
+}
+const geoP = new THREE.BufferGeometry();
+geoP.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+geoP.setAttribute("aSemente", new THREE.BufferAttribute(sem, 1));
+const matP = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  uniforms: { uTempo: { value: 0 }, uPx: { value: renderer.getPixelRatio() * 2.4 }, uCor: { value: new THREE.Color("#FFD94A") }, uSubida: { value: 0 } },
+  vertexShader: `
+    attribute float aSemente; uniform float uTempo; uniform float uPx; uniform float uSubida;
+    varying float vA;
+    void main(){
+      vec3 p = position;
+      p.y = mod(p.y + uTempo * (.12 + aSemente * .38), 16.0);
+      p.x += sin(uTempo * .3 + aSemente * 12.0) * .45;
+      p.y += uSubida;
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      gl_Position = projectionMatrix * mv;
+      gl_PointSize = uPx * (.55 + aSemente * 1.7) * (12.0 / -mv.z);
+      vA = smoothstep(0.0, 1.8, p.y - uSubida) * smoothstep(16.0, 12.0, p.y - uSubida) * (.35 + aSemente * .65);
+    }`,
+  fragmentShader: `
+    uniform vec3 uCor; varying float vA;
+    void main(){
+      float d = length(gl_PointCoord - .5);
+      float a = smoothstep(.5, 0.0, d);
+      gl_FragColor = vec4(uCor, a * vA * .85);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`
+});
+const particulas = new THREE.Points(geoP, matP);
+scene.add(particulas);
+
+/* ---------- Pós-processamento: brilho (só em telas grandes) ---------- */
+let composer = null, bloom = null;
+const usarBrilho = innerWidth > 720 && !toqueApenas;
+if (usarBrilho) {
+  composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .75, .55, .62);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+}
+
+/* ---------- Ponteiro: paralaxe da câmera e colunas clicáveis ---------- */
+const ponteiro = { x: 0, y: 0, sx: 0, sy: 0 };
+const ndc = new THREE.Vector2(-9, -9);
+const raio = new THREE.Raycaster();
+let sobre = -1;
+addEventListener("pointermove", e => {
+  ponteiro.x = e.clientX / innerWidth * 2 - 1;
+  ponteiro.y = e.clientY / innerHeight * 2 - 1;
+  const livre = e.target.closest(".hero, .historia") && !e.target.closest("a, button, select, .visor, .passo");
+  if (livre) ndc.set(ponteiro.x, -ponteiro.y); else ndc.set(-9, -9);
+}, { passive: true });
+addEventListener("click", e => {
+  if (sobre < 0 || E.ambiente > .5) return;
+  if (!e.target.closest(".hero, .historia") || e.target.closest("a, button, select, .visor, .passo")) return;
+  window.dispatchEvent(new CustomEvent("pes:torre", { detail: { id: torres[sobre].id } }));
+  if (!window.gsap) PES.selecionar(torres[sobre].id);
+});
+
+/* ---------- Layout: posições que mudam com a largura da tela ---------- */
+const v3 = new THREE.Vector3();
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp01 = v => Math.min(Math.max(v, 0), 1);
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+const camAlvo = new THREE.Vector3(), camPos = new THREE.Vector3(), olhar = new THREE.Vector3();
+let primeiro = true;
+
+function projetar(el, x, y, z, visivel, margem = 0) {
+  v3.set(x, y, z).project(camera);
+  if (!visivel || v3.z > 1) { el.style.opacity = 0; return; }
+  const sx = Math.min(Math.max((v3.x * .5 + .5) * innerWidth, margem), innerWidth - margem), sy = (-v3.y * .5 + .5) * innerHeight;
+  el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -100%)`;
+}
+
+/* ---------- Laço de desenho ---------- */
+const relogio = new THREE.Clock();
+let quadroN = 0;
+function quadro() {
+  if (!reduzir) requestAnimationFrame(quadro);
+  if (document.hidden) return;
+  quadroN++;
+  const amb = E.ambiente;
+  /* quando as colunas já afundaram, desenha um quadro sim, outro não */
+  if (amb > .995 && quadroN % 2) return;
+
+  const t = reduzir ? 0 : relogio.getElapsedTime();
+  const estreito = estreitoAgora();
+  /* muitas colunas: mais finas e mais juntas, para caber na tela */
+  const esp = estreito ? .5 : lerp(.68, .8, E.foco), larg = estreito ? .34 : .44;
+
+  pisoMat.uniforms.uTempo.value = t;
+  matP.uniforms.uTempo.value = t;
+  matP.uniforms.uSubida.value = -amb * 2;
+
+  /* hover por raio (só enquanto as colunas estão à vista) */
+  sobre = -1;
+  if (amb < .5 && ndc.x > -2) {
+    raio.setFromCamera(ndc, camera);
+    const hit = raio.intersectObjects(alvosRaio.filter(m => m.visible), false)[0];
+    if (hit) sobre = hit.object.userData.idx;
+  }
+  html.classList.toggle("sobre-torre", sobre >= 0);
+
+  /* colunas */
+  const n6 = torres.length;
+  let minX = 1e9, maxX = -1e9;
+  torres.forEach((tw, i) => {
+    const x = (i - (n6 - 1) / 2) * esp, z = -Math.abs(i - (n6 - 1) / 2) * .2;
+    tw.g.position.set(x, 0, z);
+    tw.g.scale.set(larg, 1, larg);
+    minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+
+    const cresc = easeOut(clamp01(E.hoje * 1.4 - i * .4 / (n6 - 1)));
+    const hH = tw.hoje * H * cresc, pH = tw.plano * H * E.plano, fH = tw.fora * H * E.fora;
+    tw.mHoje.scale.y = Math.max(hH, .0001); tw.mHoje.visible = hH > .002;
+    tw.topo.position.y = hH; tw.topo.visible = hH > .02;
+    tw.mPlano.position.y = hH; tw.mPlano.scale.y = Math.max(pH, .0001); tw.mPlano.visible = pH > .02;
+    tw.mFora.position.y = hH + pH; tw.mFora.scale.y = Math.max(fH, .0001); tw.mFora.visible = fH > .02;
+    tw.alto = hH + pH + fH;
+
+    tw.realce += ((sobre === i ? 1 : 0) - tw.realce) * .12;
+    tw.matHoje.emissiveIntensity = .16 + tw.realce * .9;
+    tw.matPlano.uniforms.uTempo.value = t;
+    tw.matPlano.uniforms.uRealce.value = tw.realce;
+    tw.luz.material.opacity = (.4 + tw.realce * .5) * cresc;
+
+    const valor = Math.round(tw.pHoje * cresc + tw.pPlano * E.plano + tw.pFora * E.fora);
+    if (valor !== tw.ultimo) { tw.num.textContent = PES.n(valor); tw.ultimo = valor; }
+    tw.el.classList.toggle("realce", sobre === i);
+  });
+
+  /* plano da média */
+  const larguraMedia = (maxX - minX) + larg + 2.4;
+  p650.scale.set(larguraMedia, 4.2, 1); p650Borda.scale.set(larguraMedia, 1, 4.2);
+  p650Mat.opacity = .13 * E.p650;
+  p650Borda.material.opacity = .9 * E.p650;
+
+  /* afundar na pista quando o painel começa */
+  torresGrupo.position.y = -amb * amb * 10;
+
+  /* posição do mundo: à direita na abertura, no centro na história */
+  const largo = innerWidth / innerHeight > 1.45;
+  mundo.position.x = estreito ? 0 : lerp(largo ? 7 : 5.2, largo ? 3 : 2.2, E.foco);
+
+  /* câmera em órbita + paralaxe suave do ponteiro */
+  ponteiro.sx += (ponteiro.x - ponteiro.sx) * .05;
+  ponteiro.sy += (ponteiro.y - ponteiro.sy) * .05;
+  const theta = -.34 + E.orbita * .62 + ponteiro.sx * .1;
+  /* a câmera recua e sobe conforme as colunas crescem, para enquadrar a escala inteira e ver a faixa da média de cima */
+  const R = (estreito ? 31 : 16.5) + E.plano * 2.5 + E.altura * 3.5;
+  const hc = 3.2 + E.altura * 7.6 + ponteiro.sy * .7 + amb * 1.5;
+  camAlvo.set(Math.sin(theta) * R, hc, Math.cos(theta) * R);
+  const olharY = 2.6 + E.plano * 1.3 - E.altura * .5 + (estreito ? lerp(4.2, -.8, E.foco) : 0) + amb * 7;
+  if (primeiro) { camPos.copy(camAlvo); olhar.set(0, olharY, 0); primeiro = false; }
+  camPos.lerp(camAlvo, reduzir ? 1 : .08);
+  olhar.y += (olharY - olhar.y) * (reduzir ? 1 : .08);
+  camera.position.copy(camPos);
+  camera.lookAt(olhar);
+
+  /* rótulos HTML projetados da cena (matrizes atualizadas antes, para não atrasar um quadro) */
+  scene.updateMatrixWorld();
+  camera.updateMatrixWorld();
+  /* no celular, os rótulos só aparecem na história (na abertura ficariam por cima do texto) */
+  const opRot = E.rotulos * (1 - clamp01(amb * 2.5)) * (estreito ? clamp01((E.foco - .6) * 3) : 1);
+  torres.forEach((tw, i) => {
+    tw.g.getWorldPosition(v3);
+    /* nomes alternam de altura para não se encostar (no celular ficam na vertical) */
+    projetar(tw.el, v3.x, v3.y + tw.alto + (estreito ? .3 : i % 2 ? .95 : .3), v3.z, opRot > .02);
+    if (opRot > .02) tw.el.style.opacity = opRot;
+    /* na abertura, só os números; os nomes entram com a história */
+    tw.el.firstChild.style.opacity = sobre === i ? 1 : clamp01((E.foco - .35) * 3);
+  });
+  const visMedia = E.p650 * (1 - clamp01(amb * 2.5));
+  grupo650.getWorldPosition(v3);
+  /* rótulo na ponta direita da faixa, fora das colunas (no celular, à frente e ao centro) */
+  projetar(rot650, v3.x + (estreito ? 0 : larguraMedia / 2 - 1.4), v3.y + .15, v3.z + (estreito ? 2.1 : 0), visMedia > .02, 90);
+  if (visMedia > .02) rot650.style.opacity = visMedia;
+
+  if (composer && amb < .995) composer.render(); else renderer.render(scene, camera);
+}
+
+/* ---------- Redimensionar ---------- */
+let tRes;
+addEventListener("resize", () => {
+  clearTimeout(tRes);
+  tRes = setTimeout(() => {
+    camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+    if (composer) { composer.setSize(innerWidth, innerHeight); bloom.setSize(innerWidth, innerHeight); }
+    if (reduzir) quadro();
+  }, 120);
+});
+
+quadro();
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
